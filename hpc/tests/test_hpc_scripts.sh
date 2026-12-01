@@ -1,0 +1,52 @@
+#!/bin/bash
+# Local test of the cluster scripts with a fake qsub: submit logic (torque and pbspro command lines, dependencies,
+# restart-safety) and a small end-to-end run of the NCTC and E. coli jobs on tiny settings.
+#   SJS_DIR=<clone of spectral_jaccard_similarity> LH_PREBUILT=<compiled lexichash> bash hpc/tests/test_hpc_scripts.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+T="${TEST_DIR:-/tmp/hpc_test}"; rm -rf "$T"; mkdir -p "$T"
+export SJS_DIR="${SJS_DIR:?set SJS_DIR}" RESULTS_DIR="$T/results" ECOLI_DIR="$T/ecoli" LOG_DIR="$T/logs" SCRATCH_BASE="$T/scratch"
+export VENV="$T/none" NODE_CORES=2 CPUS_NCTC=2 WALL_ECOLI_PYMH=01:00:00
+fail() { echo "FAIL: $*"; exit 1; }
+ok() { echo "ok: $*"; }
+
+# 1. command lines
+out="$(DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 4 02:00:00 --exclusive LH_CMD='echo a,b c' 2>&1)"
+echo "$out" | grep -q -- "-l nodes=1:ppn=2 -l walltime=02:00:00" || fail "torque exclusive line: $out"; ok "torque, exclusive node"
+out="$(PBS_FLAVOUR=pbspro PBS_QUEUE=workq DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 4 02:00:00 --mem 8gb --depend 12.x 2>&1)"
+echo "$out" | grep -q -- "-q workq -l select=1:ncpus=4:mem=8gb -l walltime=02:00:00 -W depend=afterok:12.x" || fail "pbspro line: $out"; ok "pbspro, queue, dependency"
+f="$(ls -t "$LOG_DIR"/myjob.*.env | head -1)"
+(source "$f"; [ "$CPUS" = 4 ] && [ "$LH_ROOT" = "$ROOT" ]) || fail "env file"; ok "variable file"
+out="$(DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh averyveryverylongjobname 1 00:10:00 2>&1)"
+echo "$out" | grep -q -- "-N averyveryverylo " || fail "name truncated to 15: $out"; ok "job name limited to 15 characters"
+export QSUB="$ROOT/hpc/tests/fake_qsub.sh"
+
+# 2. NCTC: scorer + mask on two data sets, then restart-safety, then summary
+bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129" --seeds "1" --n-hash 50 --alphas 5 --evals "scorer mask"
+for n in NCTC1080 NCTC129; do
+  [ -s "$RESULTS_DIR/multi_nctc/runs/$n.csv" ] || fail "scorer result for $n"
+  [ -s "$RESULTS_DIR/mask_nctc/$n.csv" ] || fail "mask result for $n"
+done; ok "NCTC jobs produced result files"
+msg="$(bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129" --seeds "1" --n-hash 50 --alphas 5 --evals "scorer mask" 2>&1)"
+echo "$msg" | grep -q "submitted 0 job(s), skipped 2" || fail "restart-safety: $msg"; ok "finished data sets are skipped"
+bash "$ROOT/hpc/submit.sh" job_nctc_summary.sh nctc_summary 1 00:10:00 ALPHAS=5 >/dev/null
+[ -s "$RESULTS_DIR/multi_nctc/multi_dataset_summary.md" ] || fail "summary"; ok "NCTC summary written"
+
+# 3. E. coli: prepare (from a synthetic FASTQ) and runs of the three methods
+mkdir -p "$ECOLI_DIR"; cp "${SYN_FASTQ:-/tmp/syn.fastq.gz}" "$ECOLI_DIR/SRR11434956_subreads.fastq.gz"
+bash "$ROOT/hpc/submit_ecoli.sh" --methods "cpp py_lexichash py_minhash" --sizes "300 600"
+for m in cpp py_lexichash py_minhash; do for s in 300 600; do
+  grep -q ',ok' "$ECOLI_DIR/results/${m}_${s}.csv" || fail "ecoli $m $s"
+done; done; ok "E. coli jobs produced result files (one per method and size)"
+msg="$(bash "$ROOT/hpc/submit_ecoli.sh" --methods "cpp" --sizes "300 600" 2>&1)"
+echo "$msg" | grep -q "submitted 0 run job" || fail "ecoli restart: $msg"; ok "finished E. coli runs are skipped"
+bash "$ROOT/hpc/submit.sh" job_ecoli_summary.sh ec_summary 1 00:10:00 >/dev/null
+[ -s "$ECOLI_DIR/runtime_summary.md" ] || fail "ecoli summary"; ok "E. coli summary written"
+
+# 4. generic command job and collection
+bash "$ROOT/hpc/submit.sh" job_cmd.sh cmdtest 1 00:10:00 LH_CMD='echo "binary: $LH_BIN"; test -x "$LH_BIN"' >/dev/null
+grep -q "binary:" "$LOG_DIR/cmdtest.out" || fail "job_cmd"; ok "generic command job"
+HOME="$T/home" bash "$ROOT/hpc/collect.sh" >/dev/null 2>&1 || true
+ls "$T"/home/lh_results_*.tar.gz >/dev/null 2>&1 || { mkdir -p "$T/home"; HOME="$T/home" bash "$ROOT/hpc/collect.sh" >/dev/null; }
+[ "$(tar tzf "$T"/home/lh_results_*.tar.gz | grep -c multi_dataset_summary.md)" -ge 1 ] || fail "collect"; ok "collect archive"
+echo "ALL HPC SCRIPT TESTS PASSED"

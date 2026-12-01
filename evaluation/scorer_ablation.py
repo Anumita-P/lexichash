@@ -64,7 +64,7 @@ def run_cpp(binary, fasta, workdir, n_hash, seed, alpha, mask_file, tag, rc=True
     out = os.path.join(workdir, tag)
     os.makedirs(out, exist_ok=True)
     cmd = [binary, "--out", out, "--fasta", fasta, "--n_hash", str(n_hash), "--alpha", str(alpha),
-           "--n_cpu", str(min(8, os.cpu_count() or 1)), "--max_k", str(MAX_K), "--min_k", str(MIN_K),
+           "--n_cpu", str(int(os.environ.get("LH_N_CPU", min(8, os.cpu_count() or 1)))), "--max_k", str(MAX_K), "--min_k", str(MIN_K),
            "--seed", str(seed), "--mask_file", mask_file]
     if not rc:
         cmd.append("--no_rc")

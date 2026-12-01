@@ -154,23 +154,29 @@ def run(a):
     src = os.path.join(a.work_dir, "filtered.fasta")
     if not os.path.exists(src):
         sys.exit("run `prepare` first (missing %s)" % src)
-    res_path = os.path.join(a.work_dir, "runtime_results.csv")
+    res_path = a.results_csv or os.path.join(a.work_dir, "runtime_results.csv")
+    tmp_dir = a.tmp_dir or a.work_dir
+    os.makedirs(tmp_dir, exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(res_path)), exist_ok=True)
     done = set()
+    fields = ["method", "requested_size", "n_reads", "wall_s", "cpu_s", "cpu_min", "peak_mem_mb", "n_hash",
+              "alpha", "status", "host"]
     if os.path.exists(res_path):
         with open(res_path) as fh:
-            done = {(r["method"], int(r["requested_size"])) for r in csv.DictReader(fh) if r["status"] == "ok"}
+            rd = csv.DictReader(fh)
+            fields = rd.fieldnames                      # keep the columns of an existing file
+            done = {(r["method"], int(r["requested_size"])) for r in rd if r["status"] == "ok"}
     offs, lens = fasta_records(src)
     n_ok = sum(1 for x in lens if x >= a.min_length)
     print("filtered.fasta: %d reads, %d of them at least %d bases long (the others are not used)"
           % (len(offs), n_ok, a.min_length))
     new_file = not os.path.exists(res_path)
     with open(res_path, "a", newline="") as fh:
-        w = csv.writer(fh)
+        w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
         if new_file:
-            w.writerow(["method", "requested_size", "n_reads", "wall_s", "cpu_s", "cpu_min", "peak_mem_mb", "n_hash",
-                        "alpha", "status"])
+            w.writeheader()
         for size in a.sizes:
-            sub = os.path.join(a.work_dir, "subset_%d.fasta" % size)
+            sub = os.path.join(tmp_dir, "subset_%d.fasta" % size)
             n = None
             for method in a.methods:
                 if (method, size) in done:
@@ -178,7 +184,7 @@ def run(a):
                     continue
                 if n is None:
                     n = make_subset(src, offs, lens, size, a.seed, a.min_length, sub)
-                out_dir = os.path.join(a.work_dir, "out_%s_%d" % (method, size))
+                out_dir = os.path.join(tmp_dir, "out_%s_%d" % (method, size))
                 os.makedirs(os.path.join(out_dir, "tmp"), exist_ok=True)
                 cmd, cwd = command(method, a, sub, out_dir)
                 print("%s, %d reads ..." % (method, n), flush=True)
@@ -187,8 +193,9 @@ def run(a):
                 if rc != 0:
                     print("   FAILED (not recorded, will be retried on the next run):\n" + err[-800:])
                     continue
-                w.writerow([method, size, n, "%.1f" % wall, "%.1f" % cpu, "%.2f" % (cpu / 60), "%.1f" % mem,
-                            a.n_hash, a.alpha, status])
+                w.writerow(dict(method=method, requested_size=size, n_reads=n, wall_s="%.1f" % wall,
+                                cpu_s="%.1f" % cpu, cpu_min="%.2f" % (cpu / 60), peak_mem_mb="%.1f" % mem,
+                                n_hash=a.n_hash, alpha=a.alpha, status=status, host=os.uname().nodename))
                 fh.flush()
                 print("   wall %.0f s, cpu %.1f min, peak %.0f MB, %s" % (wall, cpu / 60, mem, status), flush=True)
                 if not a.keep_outputs:
@@ -202,8 +209,14 @@ def run(a):
 
 # ---------------------------------------------------------------- summary
 def summary(a):
-    res_path = os.path.join(a.work_dir, "runtime_results.csv")
-    rows = [r for r in csv.DictReader(open(res_path)) if r["status"] == "ok"]
+    import glob
+    files = [os.path.join(a.work_dir, "runtime_results.csv")] + sorted(glob.glob(os.path.join(a.work_dir, "results", "*.csv")))
+    rows = []
+    for f in files:
+        if os.path.exists(f):
+            rows += [r for r in csv.DictReader(open(f)) if r["status"] == "ok"]
+    if not rows:
+        sys.exit("no finished runs found in %s (runtime_results.csv, results/*.csv)" % a.work_dir)
     methods = sorted({r["method"] for r in rows})
     lines = ["| method | reads | CPU-min | wall-min | peak memory (MB) |", "|---|---|---|---|---|"]
     for m in methods:
@@ -255,6 +268,11 @@ def main():
     r.add_argument("--seed", type=int, default=1)
     r.add_argument("--min-length", type=int, default=32,
                    help="ignore reads shorter than this (default 32 = max_k; see make_subset)")
+    r.add_argument("--results-csv", default=None,
+                   help="results file (default <work-dir>/runtime_results.csv); one file per job on a cluster, "
+                        "`summary` also reads <work-dir>/results/*.csv")
+    r.add_argument("--tmp-dir", default=None,
+                   help="where the temporary subset FASTA and program outputs go (default: the work dir)")
     r.add_argument("--keep-subsets", action="store_true")
     r.add_argument("--keep-outputs", action="store_true")
     r.set_defaults(f=run)

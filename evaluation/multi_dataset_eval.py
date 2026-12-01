@@ -203,6 +203,8 @@ def main():
     ap.add_argument("--alphas", type=float, nargs="+", default=[5])
     ap.add_argument("--n-hash", type=int, default=500)
     ap.add_argument("--summarize-only", action="store_true")
+    ap.add_argument("--run-only", action="store_true",
+                    help="run the data sets but do not write the summary (for one-job-per-data-set cluster runs)")
     a = ap.parse_args()
     a.cpp_bin = os.path.abspath(a.cpp_bin)
     a.datasets = a.datasets or list_datasets(a.sjs_repo)
@@ -212,6 +214,8 @@ def main():
     if not a.summarize_only:
         for name in a.datasets:
             run_dataset(name, a, gt_dir, runs_dir)
+    if a.run_only:
+        return
     df = collect(a, gt_dir, runs_dir)
     if df.empty:
         sys.exit("no results to summarise")

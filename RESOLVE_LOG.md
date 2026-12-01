@@ -383,3 +383,26 @@ The E. coli data set of the paper (SRR11434956) is distributed as FASTQ and the 
 
 Regression checks with the new binary: `tests/test_input_handling.py` (all pass) and `tests/equivalence_py_vs_cpp.py` on NCTC1080 with 100 masks (0 of 200,600 sketch cells differ, 1,003 pairs identical).
 Not changed: `--method` is still ignored, reads shorter than max_k are still skipped by the C++ code, there is still no option for mask strategies.
+
+---
+
+## Batch 9 - branch `hpc-scripts` (starts from `ecoli-benchmark`, which contains `multi-nctc`; code for the work that needs the HPCE cluster)
+Remaining work that needs more compute than the laptop: the scorer comparison on the 40 other NCTC data sets (item 11), the E. coli runtime benchmark with the Python MinHash baseline (item 2), and more seeds for the thin runs (P. falciparum 2 seeds, NCTC1080 reverse-complement 1 seed). Nothing was run on Aqua: the scripts were tested locally with a stand-in for `qsub` (`hpc/tests/test_hpc_scripts.sh`: command lines for torque and pbspro, dependencies, restart-safety, small end-to-end runs of the NCTC jobs (scorer and mask strategies) and of the E. coli jobs for all three methods, summaries, collection). Facts used from the HPCE getting-started page: PBS with `qsub` / `qstat -an` / `qdel`, no compute on the login node, scratch files of finished jobs are deleted after 7 days, avoid deep folders and spaces. Not known and therefore kept in one file (`hpc/site.env`): queue names, PBS flavour (`nodes=1:ppn=N` or `select=1:ncpus=N`), module names, cores per node, walltime limits.
+
+| File | Lines | Type | What / why |
+|---|---|---|---|
+| `evaluation/scorer_ablation.py` | L67 | EDIT | The number of C++ threads is `min(8, os.cpu_count())`; on a cluster `os.cpu_count()` is the whole node, not the allocated cores. The environment variable `LH_N_CPU` (set by the job set-up) overrides it; without it nothing changes. |
+| `evaluation/multi_dataset_eval.py` | L206-L207, L217-L218 | EDIT | New option `--run-only`: run the data sets but do not write the summary, so that many one-data-set jobs do not write the same summary files. |
+| `evaluation/prepare_nctc.py` | L1-L45 | NEW FILE | Converts the 1-based 5-column ground truths of the Spectral Jaccard Similarity repository to the 0-based `i j a +` format and prints reads, mean length, GC and true pairs per data set. Used by the NCTC job (the mask and multi-scale runs need the converted file as well). |
+| `evaluation/ecoli_runtime_benchmark.py` | L157-L212, L271-L275 | EDIT | New options `--results-csv` and `--tmp-dir`, so that one job per (method, size) writes its own result file and its own temporary files (several jobs share `filtered.fasta` but nothing else); a `host` column (node name) is added when a file is created (an existing file keeps its columns); `summary` also reads `<work-dir>/results/*.csv`. |
+| `hpc/site.env` | L1-L34 | NEW FILE | All site settings; any variable already set in the environment wins. |
+| `hpc/submit.sh` | L1-L50 | NEW FILE | Builds the `qsub` command (torque or pbspro resources, queue, whole-node request, dependency, 15-character job names), passes job variables through a file in `~/lh_logs`, `DRY_RUN=1` prints the command only. |
+| `hpc/common.sh`, `hpc/lib.sh` | L1-L35, L1-L13 | NEW FILES | Job set-up: modules, virtual environment, scratch folder removed at the end, compile `mycode/lexic_hash.cpp` on the node (`-march=native`), `LH_N_CPU`; `lib.sh` has the test "is this result file already there". |
+| `hpc/setup_env.sh` | L1-L37 | NEW FILE | One-time set-up on the login node: virtual environment with `hpc/requirements.txt`, sparse clone of the 41 NCTC data sets, compiler and zlib check, `quota`. |
+| `hpc/job_nctc.sh`, `hpc/submit_nctc.sh`, `hpc/job_nctc_summary.sh` | L1-L32, L1-L42, L1-L8 | NEW FILES | One job per NCTC data set (scorer comparison; optionally mask strategies and multi-scale), submit script skips data sets with results, summary job. |
+| `hpc/job_ecoli_prepare.sh`, `hpc/job_ecoli_run.sh`, `hpc/submit_ecoli.sh`, `hpc/job_ecoli_summary.sh` | L1-L15, L1-L14, L1-L45, L1-L5 | NEW FILES | Prepare job (download if missing, gzip check, filter), one job per (method, size) on a whole node and one CPU, started after the prepare job, finished runs skipped; summary job. |
+| `hpc/job_cmd.sh`, `hpc/collect.sh` | L1-L9, L1-L14 | NEW FILES | Run any command in the prepared environment; pack the small result files (no FASTA) into one archive to copy home. |
+| `hpc/README.md`, `hpc/requirements.txt` | L1-L104, L1-L8 | NEW FILES | Step by step instructions, ready-made commands for the extra seeds, limits. |
+| `hpc/tests/test_hpc_scripts.sh`, `hpc/tests/fake_qsub.sh` | L1-L52, L1-L19 | NEW FILES | The local test and the stand-in for `qsub` (it runs the job script at once). Found and fixed in the test itself: `grep -q` after `tar tzf` fails under `set -o pipefail` because tar gets SIGPIPE. |
+
+Checked separately: `multiscale_eval.py` with the options the job uses (`--fasta --gt --seeds --procs --out`) on a 100-read subset of NCTC129 (it writes `<out>.csv`, which is what the restart check looks for).
