@@ -26,7 +26,12 @@ if [ -n "$ONLY" ]; then NAMES="$ONLY"; else
   NAMES="$(ls "$SJS_DIR/filtered_fasta/" | sed -n 's/_reads\.fasta$//p' | sort)"
 fi
 [ -n "$NAMES" ] || { echo "no data sets found in $SJS_DIR/filtered_fasta (run hpc/setup_env.sh)" >&2; exit 1; }
-n=0; skipped=0
+# Aqua allows only a limited number of jobs per user (qsub: "would exceed per-user limit on resource smallq in complex", seen after 20).
+# When that happens we stop without an error; run the same command again later: finished data sets are skipped and data sets whose
+# job is still queued or running (job id kept in $LOG_DIR/nctc_jobs/<name>.id) are not submitted twice.
+mkdir -p "$LOG_DIR/nctc_jobs"
+job_alive() { local id; id="$(cat "$LOG_DIR/nctc_jobs/$1.id" 2>/dev/null || true)"; [ -n "$id" ] && command -v "${QSTAT:-qstat}" >/dev/null 2>&1 && "${QSTAT:-qstat}" "$id" >/dev/null 2>&1; }
+n=0; skipped=0; running=0; hit_limit=0
 for name in $NAMES; do
   if [ "$FORCE" != 1 ]; then
     all_done=1
@@ -34,9 +39,16 @@ for name in $NAMES; do
     if [ "$all_done" = 1 ]; then skipped=$((skipped+1)); continue; fi
   fi
   [ "$LIMIT" -gt 0 ] && [ "$n" -ge "$LIMIT" ] && break
-  "$HERE/submit.sh" job_nctc.sh "nctc_$name" "$CPUS" "$WALL" --mem "$MEM_NCTC" \
-      DATASET="$name" EVALS="$EVALS" SEEDS="$SEEDS" ALPHAS="$ALPHAS" N_HASH="$N_HASH" FORCE="$FORCE" >/dev/null
+  if job_alive "$name"; then running=$((running+1)); continue; fi
+  if ! out="$("$HERE/submit.sh" job_nctc.sh "nctc_$name" "$CPUS" "$WALL" --mem "$MEM_NCTC" \
+        DATASET="$name" EVALS="$EVALS" SEEDS="$SEEDS" ALPHAS="$ALPHAS" N_HASH="$N_HASH" FORCE="$FORCE" 2>&1)"; then
+    echo "$out" >&2
+    if echo "$out" | grep -qi "per-user limit"; then hit_limit=1; break; fi
+    exit 1
+  fi
+  echo "$out" | tail -1 > "$LOG_DIR/nctc_jobs/$name.id"
   n=$((n+1))
 done
-echo "submitted $n job(s), skipped $skipped data set(s) with existing results" >&2
+echo "submitted $n job(s), skipped $skipped data set(s) with existing results, $running already queued or running" >&2
+[ "$hit_limit" = 1 ] && echo "queue limit reached: run this same command again when some jobs have finished (nothing is submitted twice)" >&2
 echo "watch with: qstat -an   (cancel one with qdel JOBID)" >&2

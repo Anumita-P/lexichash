@@ -55,3 +55,21 @@ HOME="$T/home" bash "$ROOT/hpc/collect.sh" >/dev/null 2>&1 || true
 ls "$T"/home/lh_results_*.tar.gz >/dev/null 2>&1 || { mkdir -p "$T/home"; HOME="$T/home" bash "$ROOT/hpc/collect.sh" >/dev/null; }
 [ "$(tar tzf "$T"/home/lh_results_*.tar.gz | grep -c multi_dataset_summary.md)" -ge 1 ] || fail "collect"; ok "collect archive"
 echo "ALL HPC SCRIPT TESTS PASSED"
+
+# 7. per-user queue limit: stop quietly, remember the submitted jobs, never submit twice
+cat > "$T/limit_qsub.sh" <<'EOS'
+#!/bin/bash
+c="$(cat "$LIMIT_COUNT" 2>/dev/null || echo 0)"; c=$((c+1)); echo "$c" > "$LIMIT_COUNT"
+if [ "$c" -gt 2 ]; then echo "qsub: would exceed per-user limit on resource smallq in complex" >&2; exit 38; fi
+echo "$c.limit"
+EOS
+cat > "$T/limit_qstat.sh" <<'EOS'
+#!/bin/bash
+case "$1" in 1.limit|2.limit) exit 0 ;; *) exit 35 ;; esac
+EOS
+chmod +x "$T/limit_qsub.sh" "$T/limit_qstat.sh"
+export LIMIT_COUNT="$T/limit_count" RESULTS_DIR="$T/results_limit"
+msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129 NCTC9001 NCTC9002" 2>&1)" || fail "limit run exited with an error: $msg"
+echo "$msg" | grep -q "submitted 2 job(s)" || fail "limit: $msg"; echo "$msg" | grep -q "queue limit reached" || fail "limit hint: $msg"
+msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129 NCTC9001 NCTC9002" 2>&1)" || fail "second run exited with an error"
+echo "$msg" | grep -q "2 already queued or running" || fail "no double submission: $msg"; ok "queue limit: stops quietly, jobs not submitted twice"
