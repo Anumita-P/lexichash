@@ -28,5 +28,7 @@ for ev in $EVALS; do
       python3 evaluation/multiscale_eval.py --fasta "$FASTA" --gt "$GT" --seeds $SEEDS --procs "$CPUS" \
         --out "$RESULTS_DIR/multiscale_nctc/$DATASET" ;;
   esac
+  # the Python scripts print errors for a failed C++ run but may still exit with 0: a missing result file is a failed job
+  nctc_eval_done "$ev" "$DATASET" || { echo "ERROR: no result file for '$ev' on $DATASET" >&2; exit 1; }
 done
 echo "done $DATASET at $(date)"
