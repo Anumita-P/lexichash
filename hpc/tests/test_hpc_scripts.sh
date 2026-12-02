@@ -1,0 +1,75 @@
+#!/bin/bash
+# Local test of the cluster scripts with a fake qsub: submit logic (torque and pbspro command lines, dependencies,
+# restart-safety) and a small end-to-end run of the NCTC and E. coli jobs on tiny settings.
+#   SJS_DIR=<clone of spectral_jaccard_similarity> LH_PREBUILT=<compiled lexichash> bash hpc/tests/test_hpc_scripts.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+T="${TEST_DIR:-/tmp/hpc_test}"; rm -rf "$T"; mkdir -p "$T"
+export SJS_DIR="${SJS_DIR:?set SJS_DIR}" RESULTS_DIR="$T/results" ECOLI_DIR="$T/ecoli" LOG_DIR="$T/logs" SCRATCH_BASE="$T/scratch"
+export VENV="$T/none" NODE_CORES=2 CPUS_NCTC=2 WALL_ECOLI_PYMH=01:00:00
+fail() { echo "FAIL: $*"; exit 1; }
+ok() { echo "ok: $*"; }
+
+# 1. command lines
+out="$(PBS_FLAVOUR=torque PBS_QUEUE_MAP=" " DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 4 02:00:00 --exclusive LH_CMD='echo a,b c' 2>&1)"
+echo "$out" | grep -q -- "-l nodes=1:ppn=2 -l walltime=02:00:00" || fail "torque exclusive line: $out"; ok "torque, exclusive node"
+out="$(PBS_FLAVOUR=pbspro PBS_QUEUE=workq DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 4 02:00:00 --mem 8gb --depend 12.x 2>&1)"
+echo "$out" | grep -q -- "-q workq -l select=1:ncpus=4:mem=8gb -l walltime=02:00:00 -W depend=afterok:12.x" || fail "pbspro line: $out"; ok "pbspro, queue, dependency"
+f="$(ls -t "$LOG_DIR"/myjob.*.env | head -1)"
+(source "$f"; [ "$CPUS" = 4 ] && [ "$LH_ROOT" = "$ROOT" ]) || fail "env file"; ok "variable file"
+out="$(NODE_CORES=40 DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 8 02:00:00 2>&1)"
+echo "$out" | grep -q -- "-q small8 -l select=1:ncpus=8:mem=16gb -l walltime=02:00:00" || fail "auto queue 8 cores: $out"
+out="$(NODE_CORES=40 DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 1 02:00:00 --exclusive --mem 64gb 2>&1)"
+echo "$out" | grep -q -- "-q small40 -l select=1:ncpus=40:mem=64gb -l place=excl -l walltime=02:00:00" || fail "auto queue whole node: $out"
+ok "queue chosen by cores (default pbspro on Aqua)"
+out="$(DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh averyveryverylongjobname 1 00:10:00 2>&1)"
+echo "$out" | grep -q -- "-N averyveryverylo " || fail "name truncated to 15: $out"; ok "job name limited to 15 characters"
+export QSUB="$ROOT/hpc/tests/fake_qsub.sh"
+
+# 2. NCTC: scorer + mask on two data sets, then restart-safety, then summary
+bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129" --seeds "1" --n-hash 50 --alphas 5 --evals "scorer mask"
+for n in NCTC1080 NCTC129; do
+  [ -s "$RESULTS_DIR/multi_nctc/runs/$n.csv" ] || fail "scorer result for $n"
+  [ -s "$RESULTS_DIR/mask_nctc/$n.csv" ] || fail "mask result for $n"
+done; ok "NCTC jobs produced result files"
+msg="$(bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129" --seeds "1" --n-hash 50 --alphas 5 --evals "scorer mask" 2>&1)"
+echo "$msg" | grep -q "submitted 0 job(s), skipped 2" || fail "restart-safety: $msg"; ok "finished data sets are skipped"
+bash "$ROOT/hpc/submit.sh" job_nctc_summary.sh nctc_summary 1 00:10:00 ALPHAS=5 >/dev/null
+[ -s "$RESULTS_DIR/multi_nctc/multi_dataset_summary.md" ] || fail "summary"; ok "NCTC summary written"
+
+# 3. E. coli: prepare (from a synthetic FASTQ) and runs of the three methods
+mkdir -p "$ECOLI_DIR"; cp "${SYN_FASTQ:-/tmp/syn.fastq.gz}" "$ECOLI_DIR/SRR11434956_subreads.fastq.gz"
+bash "$ROOT/hpc/submit_ecoli.sh" --methods "cpp py_lexichash py_minhash" --sizes "300 600"
+for m in cpp py_lexichash py_minhash; do for s in 300 600; do
+  grep -q ',ok' "$ECOLI_DIR/results/${m}_${s}.csv" || fail "ecoli $m $s"
+done; done; ok "E. coli jobs produced result files (one per method and size)"
+msg="$(bash "$ROOT/hpc/submit_ecoli.sh" --methods "cpp" --sizes "300 600" 2>&1)"
+echo "$msg" | grep -q "submitted 0 run job" || fail "ecoli restart: $msg"; ok "finished E. coli runs are skipped"
+bash "$ROOT/hpc/submit.sh" job_ecoli_summary.sh ec_summary 1 00:10:00 >/dev/null
+[ -s "$ECOLI_DIR/runtime_summary.md" ] || fail "ecoli summary"; ok "E. coli summary written"
+
+# 4. generic command job and collection
+bash "$ROOT/hpc/submit.sh" job_cmd.sh cmdtest 1 00:10:00 LH_CMD='echo "binary: $LH_BIN"; test -x "$LH_BIN"' >/dev/null
+grep -q "binary:" "$LOG_DIR/cmdtest.out" || fail "job_cmd"; ok "generic command job"
+HOME="$T/home" bash "$ROOT/hpc/collect.sh" >/dev/null 2>&1 || true
+ls "$T"/home/lh_results_*.tar.gz >/dev/null 2>&1 || { mkdir -p "$T/home"; HOME="$T/home" bash "$ROOT/hpc/collect.sh" >/dev/null; }
+[ "$(tar tzf "$T"/home/lh_results_*.tar.gz | grep -c multi_dataset_summary.md)" -ge 1 ] || fail "collect"; ok "collect archive"
+echo "ALL HPC SCRIPT TESTS PASSED"
+
+# 7. per-user queue limit: stop quietly, remember the submitted jobs, never submit twice
+cat > "$T/limit_qsub.sh" <<'EOS'
+#!/bin/bash
+c="$(cat "$LIMIT_COUNT" 2>/dev/null || echo 0)"; c=$((c+1)); echo "$c" > "$LIMIT_COUNT"
+if [ "$c" -gt 2 ]; then echo "qsub: would exceed per-user limit on resource smallq in complex" >&2; exit 38; fi
+echo "$c.limit"
+EOS
+cat > "$T/limit_qstat.sh" <<'EOS'
+#!/bin/bash
+case "$1" in 1.limit|2.limit) exit 0 ;; *) exit 35 ;; esac
+EOS
+chmod +x "$T/limit_qsub.sh" "$T/limit_qstat.sh"
+export LIMIT_COUNT="$T/limit_count" RESULTS_DIR="$T/results_limit"
+msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129 NCTC9001 NCTC9002" 2>&1)" || fail "limit run exited with an error: $msg"
+echo "$msg" | grep -q "submitted 2 job(s)" || fail "limit: $msg"; echo "$msg" | grep -q "queue limit reached" || fail "limit hint: $msg"
+msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129 NCTC9001 NCTC9002" 2>&1)" || fail "second run exited with an error"
+echo "$msg" | grep -q "2 already queued or running" || fail "no double submission: $msg"; ok "queue limit: stops quietly, jobs not submitted twice"
