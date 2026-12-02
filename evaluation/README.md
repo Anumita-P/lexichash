@@ -102,3 +102,11 @@ the scoring uses numpy); more cores make them faster, a GPU does not.
 * Preliminary (NCTC1080, seed 1, 500 hash functions, pool top_5n): MinHash AUPRC 0.768 (k=10), 0.938 (k=12), 0.936 (k=14), 0.908 (k=16),
   0.773 (k=20), against LexicHash 0.825 (max-y), 0.916 (exp-decay), 0.932 (mean of top 100). A well-chosen k gives MinHash the same accuracy
   as the new LexicHash scorers on this data set; a badly chosen k loses 0.15-0.17. The 41-data-set run decides whether this holds generally.
+
+## Leave-one-data-set-out parameter choice (batch 14)
+
+`loo_parameter_selection.py` chooses the scorer parameters (decay x top-k grid, and the other score families) on 40 NCTC data sets and
+scores them on the 41st, for every data set, from the raw files of the 41-data-set run. Output: `results/nctc41_aqua/loo_parameter_selection.{md,csv}`.
+Result (pool pipeline_a5, mean AUPRC): max-y 0.776, code default (decay 0.1, top 100) 0.899, leave-one-out choice 0.914 (+0.138 over max-y,
+95 % interval +0.119 to +0.158, better on 41 of 41); the same candidate (decay 0.01, top 100; mean of the top 100 when all families are
+allowed) is chosen in all 41 rounds, so the choice does not depend on the data set it is scored on. All pairs: 0.799, 0.941, 0.954.
