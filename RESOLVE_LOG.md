@@ -451,7 +451,7 @@ Measured on Aqua (whole node, 1 CPU per run, 100 masks, alpha 5, same shuffled s
 Code (the C++ program already takes `--n_cpu`; the benchmark always passed 1):
 | File | Lines | Kind | What and why |
 |---|---|---|---|
-| `evaluation/ecoli_runtime_benchmark.py` | docstring, `is_threaded` + `command` (L131-L146), method check in `run`, thread table in `summary` | EDIT | Method `cpp_tN` = C++ with `--n_cpu N`. `summary` keeps these runs out of the one-CPU table and plot and lists them separately: wall time, speed-up and efficiency against the 1-thread `cpp` run of the same size, CPU time, peak memory. |
+| `evaluation/ecoli_runtime_benchmark.py` | docstring, `is_threaded` + `command` (L143-L159), method check in `run` (L165-L167), thread table in `summary` | EDIT | Method `cpp_tN` = C++ with `--n_cpu N`. `summary` keeps these runs out of the one-CPU table and plot and lists them separately: wall time, speed-up and efficiency against the 1-thread `cpp` run of the same size, CPU time, peak memory. |
 | `hpc/submit_ecoli.sh` | method `case` | EDIT | Accepts `cpp_tN` (whole node, name `ec_cppt8_126923`). |
 | `hpc/job_ecoli_run.sh` | L2 | EDIT | Comment only. |
 | `hpc/tests/test_hpc_scripts.sh` | check after the E. coli runs, plus one summary check | EDIT | `cpp_t2` run and the thread-scaling table. All hpc tests pass. |
