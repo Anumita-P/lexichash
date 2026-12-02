@@ -15,7 +15,8 @@ set -u
 mkdir -p "$LOG_DIR" "$RESULTS_DIR" "$SCRATCH_BASE"
 
 if [ ! -f "$VENV/bin/activate" ]; then
-  python3 -m venv "$VENV"
+  # --system-site-packages: reuse numpy, pandas, scipy ... of the anaconda module; only the missing ones (pyfastx) are installed
+  python3 -m venv --system-site-packages "$VENV"
 fi
 # shellcheck disable=SC1091
 source "$VENV/bin/activate"

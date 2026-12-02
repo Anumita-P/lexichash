@@ -18,7 +18,8 @@ node size of Aqua could not be checked from outside, so they are collected in ON
 2. Read hpce.iitm.ac.in, "CPU Job Scripts": copy the `#PBS` lines of a sample `.cmd`. In `hpc/site.env` set
    - `PBS_FLAVOUR`: `torque` if the sample says `-l nodes=1:ppn=...`, `pbspro` if it says `-l select=1:ncpus=...`
    - `PBS_QUEUE` and `PBS_EXTRA` (any other flag the sample uses, for example an account)
-   - `NODE_CORES`: cores of one node; `MODULES`: for example the compiler and python modules (`module avail`)
+   - `NODE_CORES`: cores of one node (check with `nproc` on a compute node, or `pbsnodes -a`)
+   - `MODULES`: already set from `module avail` on Aqua (2 Dec 2026): `gcc13.3.0 anaconda3_2024.10` (g++ with C++17/OpenMP; python 3.12 with numpy, pandas, scipy, scikit-learn, matplotlib). `MODULES=" "` in the environment turns module loading off.
    - walltimes: lower them if the queue has a shorter limit
 3. Get the code and set up (login node, light work only):
    ```

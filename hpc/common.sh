@@ -29,7 +29,13 @@ echo "cpus requested: ${CPUS:-1}; cores on this node: $(nproc --all); $(grep -m1
 # Compiled inside the job so that -march=native matches the node that runs it.
 build_binary() {
   if [ -n "${LH_PREBUILT:-}" ] && [ -x "$LH_PREBUILT" ]; then export LH_BIN="$LH_PREBUILT"; echo "using prebuilt $LH_BIN"; return; fi
-  g++ -std=c++17 -fopenmp "$LH_ROOT/mycode/lexic_hash.cpp" -o "$WORK/lexichash" -O3 -march=native -lz
+  if ! g++ -std=c++17 -fopenmp "$LH_ROOT/mycode/lexic_hash.cpp" -o "$WORK/lexichash" -O3 -march=native -lz 2>"$WORK/build.err"; then
+    # no zlib headers on the node: use the ones that ship with the python (anaconda) module
+    PYP="$(python3 -c 'import sys; print(sys.base_prefix)')"
+    echo "plain build failed ($(head -c 200 "$WORK/build.err" | tr '\n' ' ')); retrying with zlib from $PYP"
+    g++ -std=c++17 -fopenmp "$LH_ROOT/mycode/lexic_hash.cpp" -o "$WORK/lexichash" -O3 -march=native \
+        -I"$PYP/include" -L"$PYP/lib" -Wl,-rpath,"$PYP/lib" -lz
+  fi
   export LH_BIN="$WORK/lexichash"
   echo "built $LH_BIN"
 }
