@@ -65,10 +65,13 @@ bash "$ROOT/hpc/submit_ecoli.sh" --methods "cpp py_lexichash py_minhash" --sizes
 for m in cpp py_lexichash py_minhash; do for s in 300 600; do
   grep -q ',ok' "$ECOLI_DIR/results/${m}_${s}.csv" || fail "ecoli $m $s"
 done; done; ok "E. coli jobs produced result files (one per method and size)"
+bash "$ROOT/hpc/submit_ecoli.sh" --methods "cpp_t2" --sizes "600" --skip-prepare
+grep -q 'cpp_t2,600,.*,ok' "$ECOLI_DIR/results/cpp_t2_600.csv" || fail "ecoli cpp_t2"; ok "C++ thread-scaling run (cpp_t2)"
 msg="$(bash "$ROOT/hpc/submit_ecoli.sh" --methods "cpp" --sizes "300 600" 2>&1)"
 echo "$msg" | grep -q "submitted 0 run job" || fail "ecoli restart: $msg"; ok "finished E. coli runs are skipped"
 bash "$ROOT/hpc/submit.sh" job_ecoli_summary.sh ec_summary 1 00:10:00 >/dev/null
 [ -s "$ECOLI_DIR/runtime_summary.md" ] || fail "ecoli summary"; ok "E. coli summary written"
+grep -q "C++ thread scaling" "$ECOLI_DIR/runtime_summary.md" || fail "thread-scaling table"; ok "thread-scaling table in the summary"
 
 # 4. generic command job and collection
 bash "$ROOT/hpc/submit.sh" job_cmd.sh cmdtest 1 00:10:00 LH_CMD='echo "binary: $LH_BIN"; test -x "$LH_BIN"' >/dev/null

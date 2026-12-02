@@ -21,6 +21,8 @@ Two steps.
      cpp           the C++ program in mycode/ (our re-implementation), writes sketches.txt and pairwise_results.txt
      py_lexichash  the original Python package in LexicHash-main (needs numpy, scipy, tqdm ...)
      py_minhash    the same package with --method minhash --k 12  (slow: the paper needed 339 CPU-min on the full set)
+     cpp_tN        the C++ program with N threads (e.g. cpp_t8, cpp_t40): thread-scaling of the WALL time, not part of the
+                   one-CPU comparison; `summary` lists these runs in their own table with the speed-up over `cpp` (1 thread)
 
      python3 evaluation/ecoli_runtime_benchmark.py run --work-dir ~/ecoli/work --cpp-bin ./lexichash \
          --sizes 10000 30000 50000 70000 90000 0 --methods cpp py_lexichash
@@ -138,10 +140,16 @@ def timed(cmd, cwd=None):
     return p.returncode, wall, ru.ru_utime + ru.ru_stime, ru.ru_maxrss / 1024.0, err
 
 
+def is_threaded(method):
+    """cpp_t<N>: the C++ program with N threads."""
+    return method.startswith("cpp_t") and method[len("cpp_t"):].isdigit() and int(method[len("cpp_t"):]) >= 1
+
+
 def command(method, a, fasta, out_dir):
-    if method == "cpp":
+    if method == "cpp" or is_threaded(method):
+        threads = 1 if method == "cpp" else int(method[len("cpp_t"):])
         return [a.cpp_bin, "--fasta", fasta, "--out", out_dir, "--n_hash", str(a.n_hash), "--min_k", "16",
-                "--max_k", "32", "--alpha", str(a.alpha), "--n_cpu", "1", "--seed", "1"], None
+                "--max_k", "32", "--alpha", str(a.alpha), "--n_cpu", str(threads), "--seed", "1"], None
     run_module = os.path.join(a.py_dir, "run_module.py")
     base = [sys.executable, run_module, "--fasta", fasta, "--out", out_dir, "--n_hash", str(a.n_hash),
             "--alpha", str(a.alpha), "--n_cpu", "1"]
@@ -154,6 +162,9 @@ def run(a):
     src = os.path.join(a.work_dir, "filtered.fasta")
     if not os.path.exists(src):
         sys.exit("run `prepare` first (missing %s)" % src)
+    for m in a.methods:
+        if m not in ("cpp", "py_lexichash", "py_minhash") and not is_threaded(m):
+            sys.exit("unknown method %s (cpp, py_lexichash, py_minhash or cpp_tN)" % m)
     res_path = a.results_csv or os.path.join(a.work_dir, "runtime_results.csv")
     tmp_dir = a.tmp_dir or a.work_dir
     os.makedirs(tmp_dir, exist_ok=True)
@@ -217,12 +228,25 @@ def summary(a):
             rows += [r for r in csv.DictReader(open(f)) if r["status"] == "ok"]
     if not rows:
         sys.exit("no finished runs found in %s (runtime_results.csv, results/*.csv)" % a.work_dir)
+    thr_rows = [r for r in rows if is_threaded(r["method"])]
+    rows = [r for r in rows if not is_threaded(r["method"])]
     methods = sorted({r["method"] for r in rows})
     lines = ["| method | reads | CPU-min | wall-min | peak memory (MB) |", "|---|---|---|---|---|"]
     for m in methods:
         for r in sorted((r for r in rows if r["method"] == m), key=lambda r: int(r["n_reads"])):
             lines.append("| %s | %s | %.1f | %.1f | %.0f |" % (m, r["n_reads"], float(r["cpu_min"]),
                                                               float(r["wall_s"]) / 60, float(r["peak_mem_mb"])))
+    if thr_rows:
+        lines += ["", "C++ thread scaling (wall time; same reads, same seed; 1 thread = the `cpp` run of the same size):", "",
+                  "| threads | reads | wall-min | speed-up | efficiency | CPU-min | peak memory (MB) |", "|---|---|---|---|---|---|---|"]
+        one = {r["n_reads"]: r for r in rows if r["method"] == "cpp"}
+        entries = [(1, r) for r in one.values() if any(t["n_reads"] == r["n_reads"] for t in thr_rows)]
+        entries += [(int(r["method"][len("cpp_t"):]), r) for r in thr_rows]
+        for n, r in sorted(entries, key=lambda e: (int(e[1]["n_reads"]), e[0])):
+            base = one.get(r["n_reads"])
+            sp = float(base["wall_s"]) / float(r["wall_s"]) if base else float("nan")
+            lines.append("| %d | %s | %.1f | %.2f | %.2f | %.1f | %.0f |" % (n, r["n_reads"], float(r["wall_s"]) / 60, sp, sp / n,
+                                                                          float(r["cpu_min"]), float(r["peak_mem_mb"])))
     lines += ["", "Paper, full set, one CPU: LexicHash (Python) 100.1 CPU-min / 515.7 MB; MinHash 339.3 CPU-min / 1.95 GB."]
     text = "\n".join(lines)
     print(text)
@@ -261,7 +285,8 @@ def main():
     r.add_argument("--work-dir", required=True)
     r.add_argument("--cpp-bin", default=os.path.join(REPO, "lexichash"))
     r.add_argument("--py-dir", default=os.path.join(REPO, "LexicHash-main"))
-    r.add_argument("--methods", nargs="+", default=["cpp"], choices=["cpp", "py_lexichash", "py_minhash"])
+    r.add_argument("--methods", nargs="+", default=["cpp"],
+                   help="cpp, py_lexichash, py_minhash, or cpp_tN (C++ with N threads, e.g. cpp_t8)")
     r.add_argument("--sizes", type=int, nargs="+", default=[10000, 30000, 50000, 70000, 90000, 0])
     r.add_argument("--n-hash", type=int, default=100)
     r.add_argument("--alpha", type=float, default=5)

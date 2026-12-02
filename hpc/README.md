@@ -9,7 +9,7 @@ node size of Aqua could not be checked from outside, so they are collected in ON
 | Workflow | Question it answers | Jobs |
 |---|---|---|
 | A. `submit_nctc.sh` | Do the scorer results hold on the other 40 NCTC data sets (resolve item 11)? | 1 job per data set, 8 cores, 3 seeds |
-| B. `submit_ecoli.sh` | Runtime and memory against the paper (resolve item 2) | 1 prepare job, then 1 job per (method, size), one CPU on a whole node |
+| B. `submit_ecoli.sh` | Runtime and memory against the paper (resolve item 2) | 1 prepare job, then 1 job per (method, size), one CPU on a whole node (`cpp_tN` = C++ with N threads, wall-time scaling) |
 | C. `job_cmd.sh` | Anything else: more seeds for P. falciparum or the NCTC1080 reverse-complement runs, mask strategies and multi-scale on other data sets | any command |
 
 ## Before the first job (10 minutes)
@@ -51,6 +51,7 @@ per-data-set files in `runs/`. Logs: `~/lh_logs/nctc_<name>.out` and `.err`.
 ```
 bash hpc/submit_ecoli.sh                                  # prepare + C++ and Python LexicHash, 7 sizes
 bash hpc/submit_ecoli.sh --methods py_minhash --sizes "10000 30000 50000"   # the paper's baseline, small sizes first
+bash hpc/submit_ecoli.sh --methods "cpp_t4 cpp_t8 cpp_t16 cpp_t40" --sizes 126923 --skip-prepare   # C++ thread scaling of the wall time
 bash hpc/submit.sh job_ecoli_summary.sh ec_summary 1 00:30:00             # when they are done
 ```
 - The prepare job downloads the FASTQ if it is not in `~/ecoli_data/`. Checked on 2 Dec 2026: the Aqua login node cannot reach the ENA server
