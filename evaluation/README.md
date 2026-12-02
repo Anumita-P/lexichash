@@ -73,3 +73,16 @@ python3 evaluation/multiscale_eval.py --fasta NCTC1080_reads.fasta.gz --gt NCTC1
 
 Add `--rc` to `mask_ablation.py` for data with both strands (about 6x slower). The runs use CPU only (the C++ code uses OpenMP threads,
 the scoring uses numpy); more cores make them faster, a GPU does not.
+
+## Reverse-complement analysis (batch 12)
+
+* `strand_composition.py` estimates the strand of every true pair from the reads (k-mers shared with the read and with its reverse
+  complement; k = 20, a call needs at least twice as many shared k-mers on one strand and at least 10). Needed because the 41 NCTC ground truths
+  have no strand column (`prepare_nctc.py` writes '+' everywhere). Check on P. falciparum, whose ground truth has real labels: the
+  calls that are made agree with the labels for 99.4 % of the pairs, about 40 % of the pairs stay undecided (AT-rich, low-complexity reads share
+  k-mers with their own reverse complement); the estimate of the opposite-strand share is 47.5 % against 48.2 % in the labels.
+  Result in `results/strand_composition.csv`: all 41 NCTC data sets have at most 1.5 % opposite-strand pairs (pooled 0.3 % of the decided
+  pairs, 3.9 % undecided); P. falciparum 47.5 %. So the reverse-complement settings can be judged on one data set only (P. falciparum).
+* `plot_rc_analysis.py` draws `results/rc_analysis.{png,svg}` (AUPRC of max-y, exp-decay and mean of top 100 in the three settings for a
+  mixed-strand and a single-strand data set, plus the opposite-strand share of every data set) and writes `results/rc_analysis_table.md`
+  (same numbers with the paired change and the number of seeds in which the new scorer wins). The command is in the docstring.

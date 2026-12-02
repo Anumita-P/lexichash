@@ -38,7 +38,7 @@ all rows, because the scorers only change the order of pairs with equal best mat
   0.220 -> 0.351 (alpha 5, 200 masks); AUROC 0.650 -> 0.712. Taking y from the forward rows only (`rc_fwd_rows_only`, what
   `refine_match_pairs()` did before the batch 3 strand fix; it now scores like `rc_strand_aware`) gives only part of this: 0.238 with
   exp-decay. So the strand fix of batch 3 is what the table shows as the step from 0.238 to 0.351.
-- On NCTC1080 (all ground-truth lines '+', i.e. one strand) turning reverse complements on lowers all numbers (exp-decay pipeline AUPRC
+- On NCTC1080 (about 0.3 % of the true pairs on opposite strands, see `../strand_composition.csv`) turning reverse complements on lowers all numbers (exp-decay pipeline AUPRC
   0.915 -> 0.671 -> 0.467; all pairs 0.948 -> 0.948 -> 0.642): the extra sketches only add chance matches. This is the expected direction
   for a one-strand data set, but it means the reverse-complement setting must be chosen to suit the data.
 - Best parameters of the grid are at the small decay (0.01) and top 25-100 in most rows; the setting decay 0.1, top 100 used in the code is
