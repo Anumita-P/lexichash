@@ -53,10 +53,15 @@ bash hpc/submit_ecoli.sh                                  # prepare + C++ and Py
 bash hpc/submit_ecoli.sh --methods py_minhash --sizes "10000 30000 50000"   # the paper's baseline, small sizes first
 bash hpc/submit.sh job_ecoli_summary.sh ec_summary 1 00:30:00             # when they are done
 ```
-- The prepare job downloads the FASTQ if it is not in `~/ecoli_data/`; compute nodes often have no internet, then copy it with `scp`
-  (see above). It keeps the reads with average error rate below 0.3 and prints the count next to the paper's 113,378 (the ENA file
+- The prepare job downloads the FASTQ if it is not in `~/ecoli_data/`. Checked on 2 Dec 2026: the Aqua login node cannot reach the ENA server
+  (connection timed out; GitHub was also unreachable at that time), so download it on a laptop and copy it:
+  `scp -P 40826 SRR11434956_subreads.fastq.gz be22b004@aqua.iitm.ac.in:ecoli_data/` (2.3 GB, about 20 minutes). It keeps the reads with average error rate below 0.3 and prints the count next to the paper's 113,378 (the ENA file
   has 196,049 reads and 126,923 remain, so the counts differ from the paper; this is already known).
-- Each (method, size) is its own job on a whole node (`--exclusive`, or `--shared` for one core) so that nothing else runs next to it.
+- Each (method, size) is its own job on a whole node (`--exclusive`, or `--shared` for one core) so that nothing else runs next to it;
+  a whole-node job asks for 180 GB (`ECOLI_EXCL_MEM`), so a large size cannot be killed by a memory limit.
+- Aqua limits the jobs per user (about 20 queued plus running): when `qsub` refuses, the script stops quietly and says so. Run the same
+  command again later; finished runs are skipped and runs that are still queued or running are not submitted twice
+  (their job ids are in `~/lh_logs/ecoli_jobs/`).
   The program itself uses one CPU, like the paper's single-CPU numbers. Timing is CPU time (user + system) and peak memory of the child
   process; the node name is recorded in each row.
 - The Python MinHash baseline is quadratic: allow `WALL_ECOLI_PYMH` (72 h by default). If the queue limit is shorter, run only the small sizes and

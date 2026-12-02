@@ -73,3 +73,13 @@ msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_
 echo "$msg" | grep -q "submitted 2 job(s)" || fail "limit: $msg"; echo "$msg" | grep -q "queue limit reached" || fail "limit hint: $msg"
 msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129 NCTC9001 NCTC9002" 2>&1)" || fail "second run exited with an error"
 echo "$msg" | grep -q "2 already queued or running" || fail "no double submission: $msg"; ok "queue limit: stops quietly, jobs not submitted twice"
+
+# 8. E. coli: per-user queue limit stops quietly, a queued run is not submitted twice, whole-node memory
+export ECOLI_DIR="$T/ecoli_limit" LOG_DIR="$T/logs_limit"; rm -f "$LIMIT_COUNT"
+msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_ecoli.sh" --skip-prepare --methods "cpp" --sizes "1000 2000 3000 4000" 2>&1)" || fail "ecoli limit run exited with an error: $msg"
+echo "$msg" | grep -q "submitted 2 run job(s)" || fail "ecoli limit: $msg"; echo "$msg" | grep -q "queue limit reached" || fail "ecoli limit hint: $msg"
+msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_ecoli.sh" --skip-prepare --methods "cpp" --sizes "1000 2000 3000 4000" 2>&1)" || fail "ecoli second run exited with an error"
+echo "$msg" | grep -q "2 already queued or running" || fail "ecoli no double submission: $msg"
+printf '#!/bin/bash\necho "$@" > "%s/rec_args.txt"\necho 999.rec\n' "$T" > "$T/rec_qsub.sh"; chmod +x "$T/rec_qsub.sh"
+rm -rf "$T/logs_rec"; LOG_DIR="$T/logs_rec" QSUB="$T/rec_qsub.sh" NODE_CORES=40 bash "$ROOT/hpc/submit_ecoli.sh" --skip-prepare --methods "py_lexichash" --sizes "126923" >/dev/null 2>&1
+grep -q "select=1:ncpus=40:mem=180gb -l place=excl" "$T/rec_args.txt" || fail "whole-node memory: $(cat "$T/rec_args.txt")"; ok "E. coli: queue limit, no double submission, whole-node memory"
