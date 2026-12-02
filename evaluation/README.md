@@ -110,3 +110,13 @@ scores them on the 41st, for every data set, from the raw files of the 41-data-s
 Result (pool pipeline_a5, mean AUPRC): max-y 0.776, code default (decay 0.1, top 100) 0.899, leave-one-out choice 0.914 (+0.138 over max-y,
 95 % interval +0.119 to +0.158, better on 41 of 41); the same candidate (decay 0.01, top 100; mean of the top 100 when all families are
 allowed) is chosen in all 41 rounds, so the choice does not depend on the data set it is scored on. All pairs: 0.799, 0.941, 0.954.
+
+## Simulated reverse-complement test (batch 15)
+* `simulate_reads.py` simulates reads with PBSIM3 from a reference genome (PBSIM places reads on both strands) and writes the reads, a 0-based
+  `i j a strand` ground truth computed from the true positions (theta = o / (l1 + l2 - o) >= 0.2 as everywhere else; `a` is scaled by the read/reference
+  length ratio so that `lh_eval.load_true_pairs` gives the same pairs), and a single-strand control: the same reads, each minus-strand read
+  reverse-complemented back. Mixed against control isolates the effect of strand mixing. Checks: the strand labels agree 100 % with the independent
+  k-mer estimate of `strand_composition.py`; `tests/test_simulate_reads.py` (arithmetic, and a real PBSIM run when `PBSIM` and `PBSIM_DATA` are set).
+* `summarize_sim_rc.py` tabulates the cluster runs (`hpc/submit_simulate.sh`): mean AUPRC per pool, data type, rc setting and scorer, and the paired
+  effect of the rc settings.
+* `results/sim_rc_selftest/`: one run on a random 1.5 Mb genome, only to show that the pipeline works (not a result: random sequence has no repeats).

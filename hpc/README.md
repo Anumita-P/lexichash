@@ -86,6 +86,27 @@ bash hpc/submit.sh job_cmd.sh n1080_rc 8 12:00:00 LH_CMD='python3 evaluation/sco
 `job_cmd.sh` builds the binary on the node (`$LH_BIN`) and runs your command line from the repository root. Make the
 core count in the submit line (`8`) match the work: the C++ program and `multiscale_eval.py` use as many threads as requested.
 
+## D. Simulated reads for the reverse-complement test (PBSIM3)
+The 41 NCTC sets are single-strand, so the reverse-complement settings need data with known strands: reads are simulated from reference
+genomes (both strands, exact truth from positions; `evaluation/simulate_reads.py`). For every (genome, simulation seed) one job simulates the reads,
+also writes the same reads turned to the reference strand (single-strand control), and runs `scorer_ablation.py` on both.
+```
+# on the Mac: PBSIM3 source and the reference genomes (the login node cannot reach GitHub or NCBI)
+git clone https://github.com/yukiteruono/pbsim3
+scp -P 40826 -r pbsim3 be22b004@aqua.iitm.ac.in:
+ssh -p 40826 be22b004@aqua.iitm.ac.in mkdir -p sim_genomes
+scp -P 40826 ecoli.fa pfalciparum.fa ... be22b004@aqua.iitm.ac.in:sim_genomes/      # *.fa, *.fasta or *.fna; file name = data set name
+# on Aqua (login node):
+bash hpc/build_pbsim.sh                                  # compiles ~/pbsim3 into ~/pbsim_bin/pbsim (a few seconds)
+DRY_RUN=1 bash hpc/submit_simulate.sh                    # shows the jobs: one per genome x simulation seed 1 2 3
+bash hpc/submit_simulate.sh                              # depth 3, 3 scorer seeds, 500 masks, alpha 5 (see --help in the file header)
+# when finished (about 30-60 min per job for 1,500-2,000 reads):
+python3 evaluation/summarize_sim_rc.py --sim-dir ~/lh_results/sim_rc --out ~/lh_results/sim_rc_summary
+```
+Results go to `~/lh_results/sim_rc/` (small files only; the simulated FASTA files stay in scratch and are reproducible from genome + seed). Re-running
+the same command skips finished pairs. `--method sample --sample real.fastq` takes read lengths and qualities from a real read file instead of the
+SEQUEL error model. Test locally: `PBSIM=<exe> PBSIM_DATA=<pbsim3/data> SJS_DIR=... LH_PREBUILT=... bash hpc/tests/test_hpc_scripts.sh`.
+
 ## Getting the results home
 ```
 bash hpc/collect.sh                         # on the cluster: packs csv/md/png (no FASTA) into ~/lh_results_<date>.tar.gz
@@ -97,7 +118,7 @@ which are not auto-deleted, but clean up large files (`~/ecoli_data/*.fasta`, `*
 ## Files
 `site.env` settings · `submit.sh` generic submitter · `common.sh`, `lib.sh` shared job set-up · `setup_env.sh` one-time set-up ·
 `submit_nctc.sh`, `job_nctc.sh`, `job_nctc_summary.sh` · `submit_ecoli.sh`, `job_ecoli_prepare.sh`, `job_ecoli_run.sh`,
-`job_ecoli_summary.sh` · `job_cmd.sh` · `collect.sh` · `tests/test_hpc_scripts.sh`, `tests/fake_qsub.sh`.
+`job_ecoli_summary.sh` · `submit_simulate.sh`, `job_simulate.sh`, `build_pbsim.sh` · `job_cmd.sh` · `collect.sh` · `tests/test_hpc_scripts.sh`, `tests/fake_qsub.sh`.
 
 ## Known limits
 - Untested on Aqua itself: directive syntax, module names, whether compute nodes can reach the internet, and the real queue limits.

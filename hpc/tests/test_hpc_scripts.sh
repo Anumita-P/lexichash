@@ -42,6 +42,22 @@ MH_KS="14" bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080" --seeds "1" --n-has
 python3 "$ROOT/evaluation/minhash_summary.py" --minhash-dir "$RESULTS_DIR/minhash_nctc" \
   --long-csv "$RESULTS_DIR/multi_nctc/multi_dataset_long.csv" --out "$T/minhash_vs_lexichash" >/dev/null || fail "minhash summary"
 [ -s "$T/minhash_vs_lexichash.md" ] || fail "minhash summary file"; ok "MinHash summary written"
+# 2c. simulated-read job (needs a compiled PBSIM3: PBSIM=<executable> PBSIM_DATA=<its data folder>; skipped if not given)
+if [ -x "${PBSIM:-/nonexistent}" ] && [ -d "${PBSIM_DATA:-/nonexistent}" ]; then
+  export SIM_GENOME_DIR="$T/genomes"; mkdir -p "$SIM_GENOME_DIR"
+  python3 -c "
+import random; random.seed(3); g=''.join(random.choice('ACGT') for _ in range(120000))
+open('$SIM_GENOME_DIR/rnd.fa','w').write('>c1\\n'+'\\n'.join(g[i:i+80] for i in range(0,len(g),80))+'\\n')"
+  bash "$ROOT/hpc/submit_simulate.sh" --sim-seeds "1" --depth 6 --seeds "1" --n-hash 50
+  for v in mixed fwd; do [ -s "$RESULTS_DIR/sim_rc/rnd_s1_${v}_summary.csv" ] || fail "simulate result ($v)"; done
+  [ -s "$RESULTS_DIR/sim_rc/rnd_s1_truth_summary.json" ] || fail "simulate truth summary"
+  msg="$(bash "$ROOT/hpc/submit_simulate.sh" --sim-seeds "1" --depth 6 --seeds "1" --n-hash 50 2>&1)"
+  echo "$msg" | grep -q "submitted 0 job(s), skipped 1" || fail "simulate restart: $msg"
+  python3 "$ROOT/evaluation/summarize_sim_rc.py" --sim-dir "$RESULTS_DIR/sim_rc" --out "$T/sim_rc" >/dev/null || fail "sim summary"
+  [ -s "$T/sim_rc.md" ] || fail "sim summary file"; ok "simulated-read jobs, restart-safety and summary"
+else
+  echo "skip: simulated-read job (set PBSIM and PBSIM_DATA to test it)"
+fi
 
 # 3. E. coli: prepare (from a synthetic FASTQ) and runs of the three methods
 mkdir -p "$ECOLI_DIR"; cp "${SYN_FASTQ:-/tmp/syn.fastq.gz}" "$ECOLI_DIR/SRR11434956_subreads.fastq.gz"

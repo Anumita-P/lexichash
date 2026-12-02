@@ -1,0 +1,13 @@
+{
+ "genome": "g1.fa",
+ "seed": 1,
+ "method": "errhmm",
+ "depth": 4.0,
+ "n_reads": 493,
+ "mean_read_length": 12170.594320486816,
+ "frac_reads_on_minus_strand": 0.49898580121703856,
+ "theta": 0.2,
+ "n_true_pairs": 1259,
+ "n_true_pairs_opposite_strand": 622,
+ "frac_true_pairs_opposite_strand": 0.49404289118347894
+}
