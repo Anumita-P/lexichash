@@ -45,7 +45,7 @@ For a pair of reads, each mask `m` gives a shared-prefix length `y_m` of the two
 **Reverse-complement settings.** `no_rc`: run without reverse complements. `rc_strand_aware`: reverse
 complements on and the sketch rows chosen to match the strand of the pair. `rc_fwd_rows_only`: reverse
 complements on, but `y` taken from the forward rows only, which is what `refine_match_pairs()` in
-`experiment with lexichash/` does.
+`experiment with lexichash/` did before the batch 3 strand fix (it now scores like `rc_strand_aware`).
 
 ## Things to keep in mind
 

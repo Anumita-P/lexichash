@@ -22,7 +22,7 @@ Three settings for reverse complements and for choosing which sketches go into y
                       rows (a, b') and (a', b) (a' = reverse complement of a); per mask the larger y
   rc_fwd_rows_only    reverse complements on, but y from the forward rows (a, b) for every pair, also
                       for '-' pairs. This is what refine_match_pairs() in "experiment with lexichash"
-                      does today.
+                      did before the batch 3 strand fix (it now scores like rc_strand_aware).
 NCTC1080 is effectively single-strand (all ground-truth lines are '+', and for 97.6% of the true
 pairs the same-strand sketches give the longer match), so the reverse-complement settings mainly
 add chance matches there. A dataset with mixed strands is needed to judge them properly.

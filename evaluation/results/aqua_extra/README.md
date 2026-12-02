@@ -36,7 +36,8 @@ all rows, because the scorers only change the order of pairs with equal best mat
   with more seeds than before, in all three reverse-complement settings.
 - On P. falciparum reverse complements help a lot: the best setting is `rc_strand_aware`; max-y AUPRC 0.069 -> 0.109 and exp-decay
   0.220 -> 0.351 (alpha 5, 200 masks); AUROC 0.650 -> 0.712. Taking y from the forward rows only (`rc_fwd_rows_only`, what
-  `refine_match_pairs()` does today) gives only part of this: 0.238 with exp-decay.
+  `refine_match_pairs()` did before the batch 3 strand fix; it now scores like `rc_strand_aware`) gives only part of this: 0.238 with
+  exp-decay. So the strand fix of batch 3 is what the table shows as the step from 0.238 to 0.351.
 - On NCTC1080 (all ground-truth lines '+', i.e. one strand) turning reverse complements on lowers all numbers (exp-decay pipeline AUPRC
   0.915 -> 0.671 -> 0.467; all pairs 0.948 -> 0.948 -> 0.642): the extra sketches only add chance matches. This is the expected direction
   for a one-strand data set, but it means the reverse-complement setting must be chosen to suit the data.
