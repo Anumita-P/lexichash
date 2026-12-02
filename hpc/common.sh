@@ -6,12 +6,9 @@ set -euo pipefail
 source "$LH_ROOT/hpc/site.env"
 source "$LH_ROOT/hpc/lib.sh"
 
-# Module systems often use unset variables; relax -u while loading.
+# Module systems often use unset variables; load_modules (lib.sh) relaxes -u while loading.
+load_modules
 set +u
-if [ -n "${MODULES:-}" ]; then
-  type module >/dev/null 2>&1 || source /etc/profile.d/modules.sh 2>/dev/null || true
-  for m in $MODULES; do module load "$m"; done
-fi
 if [ -f "$VENV/bin/activate" ]; then source "$VENV/bin/activate"; fi
 set -u
 

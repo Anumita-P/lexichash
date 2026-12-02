@@ -6,12 +6,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/site.env"
-set +u
-if [ -n "${MODULES:-}" ]; then
-  type module >/dev/null 2>&1 || source /etc/profile.d/modules.sh 2>/dev/null || true
-  for m in $MODULES; do module load "$m"; done
-fi
-set -u
+source "$HERE/lib.sh"
+load_modules
 mkdir -p "$LOG_DIR" "$RESULTS_DIR" "$SCRATCH_BASE"
 
 if [ ! -f "$VENV/bin/activate" ]; then
