@@ -36,6 +36,12 @@ msg="$(bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129" --seeds "1" --n
 echo "$msg" | grep -q "submitted 0 job(s), skipped 2" || fail "restart-safety: $msg"; ok "finished data sets are skipped"
 bash "$ROOT/hpc/submit.sh" job_nctc_summary.sh nctc_summary 1 00:10:00 ALPHAS=5 >/dev/null
 [ -s "$RESULTS_DIR/multi_nctc/multi_dataset_summary.md" ] || fail "summary"; ok "NCTC summary written"
+# 2b. MinHash baseline job (one k, one seed, few hash functions) and its summary
+MH_KS="14" bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080" --seeds "1" --n-hash 50 --evals "minhash"
+[ -s "$RESULTS_DIR/minhash_nctc/NCTC1080.csv" ] || fail "minhash result for NCTC1080"; ok "MinHash baseline job produced a result file"
+python3 "$ROOT/evaluation/minhash_summary.py" --minhash-dir "$RESULTS_DIR/minhash_nctc" \
+  --long-csv "$RESULTS_DIR/multi_nctc/multi_dataset_long.csv" --out "$T/minhash_vs_lexichash" >/dev/null || fail "minhash summary"
+[ -s "$T/minhash_vs_lexichash.md" ] || fail "minhash summary file"; ok "MinHash summary written"
 
 # 3. E. coli: prepare (from a synthetic FASTQ) and runs of the three methods
 mkdir -p "$ECOLI_DIR"; cp "${SYN_FASTQ:-/tmp/syn.fastq.gz}" "$ECOLI_DIR/SRR11434956_subreads.fastq.gz"

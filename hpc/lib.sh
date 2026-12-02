@@ -8,7 +8,8 @@ nctc_eval_done() {
     scorer)     [ -s "$RESULTS_DIR/multi_nctc/runs/$name.csv" ] && [ -s "$RESULTS_DIR/multi_nctc/runs/${name}_summary.csv" ] ;;
     mask)       [ -s "$RESULTS_DIR/mask_nctc/$name.csv" ] ;;
     multiscale) [ -s "$RESULTS_DIR/multiscale_nctc/$name.csv" ] ;;
-    *) echo "unknown evaluation '$ev' (use scorer, mask or multiscale)" >&2; return 2 ;;
+    minhash)    [ -s "$RESULTS_DIR/minhash_nctc/$name.csv" ] ;;
+    *) echo "unknown evaluation '$ev' (use scorer, mask, multiscale or minhash)" >&2; return 2 ;;
   esac
 }
 

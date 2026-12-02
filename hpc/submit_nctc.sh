@@ -1,6 +1,6 @@
 #!/bin/bash
 # Submit one job per NCTC data set (the 41 of the Spectral Jaccard Similarity repository, or a chosen subset).
-#   hpc/submit_nctc.sh [--only "NCTC1080 NCTC129"] [--limit N] [--evals "scorer mask multiscale"]
+#   hpc/submit_nctc.sh [--only "NCTC1080 NCTC129"] [--limit N] [--evals "scorer mask multiscale minhash"]
 #                      [--seeds "1 2 3"] [--alphas "5"] [--n-hash 500] [--cpus 8] [--walltime HH:MM:SS] [--force]
 # Data sets whose result files already exist are skipped (restart-safe), unless --force.
 # DRY_RUN=1 shows what would be submitted.

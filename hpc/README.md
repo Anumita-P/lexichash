@@ -42,7 +42,7 @@ qstat -an                                   # state of your jobs; qdel JOBID can
 bash hpc/submit_nctc.sh                     # all 41 (data sets with results are skipped, so it is safe to repeat)
 bash hpc/submit.sh job_nctc_summary.sh nctc_summary 1 00:30:00 ALPHAS=5     # when the jobs are done
 ```
-Options: `--evals "scorer mask multiscale"` (default `scorer`; multi-scale needs about 7 minutes per seed per data set on 2
+Options: `--evals "scorer mask multiscale minhash"` (default `scorer`; `minhash` is the MinHash baseline of `evaluation/minhash_baseline.py`, k = 10 12 14 16 20 times seeds 1-3, about 10-15 minutes per data set on 8 cores, results in `~/lh_results/minhash_nctc/`; multi-scale needs about 7 minutes per seed per data set on 2
 cores), `--seeds "1 2 3"`, `--alphas "5"`, `--n-hash 500`, `--cpus 8`, `--walltime 04:00:00`, `--force`, `--limit N`.
 Results: `~/lh_results/multi_nctc/multi_dataset_summary.md` (tables), `multi_dataset_long.csv`, `multi_dataset_auprc.png`, and the
 per-data-set files in `runs/`. Logs: `~/lh_logs/nctc_<name>.out` and `.err`.

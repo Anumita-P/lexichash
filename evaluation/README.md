@@ -86,3 +86,19 @@ the scoring uses numpy); more cores make them faster, a GPU does not.
 * `plot_rc_analysis.py` draws `results/rc_analysis.{png,svg}` (AUPRC of max-y, exp-decay and mean of top 100 in the three settings for a
   mixed-strand and a single-strand data set, plus the opposite-strand share of every data set) and writes `results/rc_analysis_table.md`
   (same numbers with the paired change and the number of seeds in which the new scorer wins). The command is in the docstring.
+
+## MinHash baseline (batch 13)
+
+* `minhash_baseline.py` runs MinHash with the pairing and scoring code of the original repository (`LexicHash-main/LexicHash/MinHash.py`,
+  `pairwise_comparison`) and a vectorised sketching step (the original needs hours per data set: 500 Python-level hash functions over
+  every k-mer). Hash: `(a * code + b) mod p` on the 2-bit k-mer code, p and the coefficient range as in the original; checked by
+  `tests/test_minhash_sketch.py` (equals the definition, share of equal entries estimates the k-mer Jaccard similarity, reverse
+  complements, original pairing returns the overlapping pair only). Pools: `all_returned` (what MinHash returns) and `top_5n` (its 5n best
+  pairs, the size of the LexicHash `pipeline_a5` pool). Same ground truth and metrics as every other run.
+* `minhash_summary.py` joins those files with `results/nctc41_aqua/multi_dataset_long.csv` and writes the comparison tables (mean over data
+  sets, paired differences with bootstrap intervals, best k per data set).
+* On the cluster: `bash hpc/submit_nctc.sh --evals minhash` (one job per data set, k = 10 12 14 16 20, seeds 1-3), then
+  `python3 evaluation/minhash_summary.py --minhash-dir ~/lh_results/minhash_nctc --long-csv evaluation/results/nctc41_aqua/multi_dataset_long.csv --out ~/lh_results/minhash_vs_lexichash`.
+* Preliminary (NCTC1080, seed 1, 500 hash functions, pool top_5n): MinHash AUPRC 0.768 (k=10), 0.938 (k=12), 0.936 (k=14), 0.908 (k=16),
+  0.773 (k=20), against LexicHash 0.825 (max-y), 0.916 (exp-decay), 0.932 (mean of top 100). A well-chosen k gives MinHash the same accuracy
+  as the new LexicHash scorers on this data set; a badly chosen k loses 0.15-0.17. The 41-data-set run decides whether this holds generally.
