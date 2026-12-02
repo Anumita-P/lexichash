@@ -11,12 +11,17 @@ fail() { echo "FAIL: $*"; exit 1; }
 ok() { echo "ok: $*"; }
 
 # 1. command lines
-out="$(DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 4 02:00:00 --exclusive LH_CMD='echo a,b c' 2>&1)"
+out="$(PBS_FLAVOUR=torque PBS_QUEUE_MAP=" " DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 4 02:00:00 --exclusive LH_CMD='echo a,b c' 2>&1)"
 echo "$out" | grep -q -- "-l nodes=1:ppn=2 -l walltime=02:00:00" || fail "torque exclusive line: $out"; ok "torque, exclusive node"
 out="$(PBS_FLAVOUR=pbspro PBS_QUEUE=workq DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 4 02:00:00 --mem 8gb --depend 12.x 2>&1)"
 echo "$out" | grep -q -- "-q workq -l select=1:ncpus=4:mem=8gb -l walltime=02:00:00 -W depend=afterok:12.x" || fail "pbspro line: $out"; ok "pbspro, queue, dependency"
 f="$(ls -t "$LOG_DIR"/myjob.*.env | head -1)"
 (source "$f"; [ "$CPUS" = 4 ] && [ "$LH_ROOT" = "$ROOT" ]) || fail "env file"; ok "variable file"
+out="$(NODE_CORES=40 DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 8 02:00:00 2>&1)"
+echo "$out" | grep -q -- "-q small8 -l select=1:ncpus=8:mem=16gb -l walltime=02:00:00" || fail "auto queue 8 cores: $out"
+out="$(NODE_CORES=40 DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh myjob 1 02:00:00 --exclusive --mem 64gb 2>&1)"
+echo "$out" | grep -q -- "-q small40 -l select=1:ncpus=40:mem=64gb -l place=excl -l walltime=02:00:00" || fail "auto queue whole node: $out"
+ok "queue chosen by cores (default pbspro on Aqua)"
 out="$(DRY_RUN=1 bash "$ROOT/hpc/submit.sh" job_cmd.sh averyveryverylongjobname 1 00:10:00 2>&1)"
 echo "$out" | grep -q -- "-N averyveryverylo " || fail "name truncated to 15: $out"; ok "job name limited to 15 characters"
 export QSUB="$ROOT/hpc/tests/fake_qsub.sh"

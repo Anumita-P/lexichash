@@ -30,7 +30,14 @@ ENVFILE="$LOG_DIR/$NAME.$(date +%s%N).env"
 
 PPN="$CPUS"; [ "$EXCL" = 1 ] && PPN="$NODE_CORES"
 cmd=("${QSUB:-qsub}" -N "$NAME" -o "$LOG_DIR/$NAME.out" -e "$LOG_DIR/$NAME.err" -v "LH_JOB_ENV=$ENVFILE")
-[ -n "$PBS_QUEUE" ] && cmd+=(-q "$PBS_QUEUE")
+QUEUE="$PBS_QUEUE"
+if [ -z "$QUEUE" ] && [ -n "${PBS_QUEUE_MAP:-}" ]; then      # smallest queue that allows PPN cores
+  for pair in $PBS_QUEUE_MAP; do
+    if [ "$PPN" -le "${pair%%:*}" ]; then QUEUE="${pair#*:}"; break; fi
+  done
+  case "$PBS_QUEUE_MAP" in *:*) [ -n "$QUEUE" ] || QUEUE="${PBS_QUEUE_MAP##*:}" ;; esac   # more cores than any limit: the last (largest) queue
+fi
+[ -n "$QUEUE" ] && cmd+=(-q "$QUEUE")
 case "$PBS_FLAVOUR" in
   torque) cmd+=(-l "nodes=1:ppn=$PPN") ;;
   pbspro) cmd+=(-l "select=1:ncpus=$PPN:mem=$MEM"); [ "$EXCL" = 1 ] && cmd+=(-l place=excl) ;;

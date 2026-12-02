@@ -15,10 +15,7 @@ node size of Aqua could not be checked from outside, so they are collected in ON
 ## Before the first job (10 minutes)
 
 1. Log in (needs the VPN or the campus network): `ssh be22b004@aqua.iitm.ac.in -p 40826`
-2. Read hpce.iitm.ac.in, "CPU Job Scripts": copy the `#PBS` lines of a sample `.cmd`. In `hpc/site.env` set
-   - `PBS_FLAVOUR`: `torque` if the sample says `-l nodes=1:ppn=...`, `pbspro` if it says `-l select=1:ncpus=...`
-   - `PBS_QUEUE` and `PBS_EXTRA` (any other flag the sample uses, for example an account)
-   - `NODE_CORES`: cores of one node (check with `nproc` on a compute node, or `pbsnodes -a`)
+2. Cluster settings: `hpc/site.env` is already set for Aqua (checked on 2 Dec 2026): PBS Pro 19.2.5 (`PBS_FLAVOUR=pbspro`, resources written as `select=1:ncpus=N:mem=M`), nodes of 40 cores and about 190 GB (`NODE_CORES=40`), queues `small8`, `small20`, `small40` chosen automatically from the number of cores asked for (`PBS_QUEUE_MAP`; set `PBS_QUEUE=<name>` to force one queue; `workq` is stopped). Only change `PBS_EXTRA` if the cluster asks for an account (`-A ...`). On the login shell `qstat` is an alias for `qstat -anu be22b004`: write `\qstat -q` (backslash) to use other options.
    - `MODULES`: already set from `module avail` on Aqua (2 Dec 2026): `gcc13.3.0 anaconda3_2024.10` (g++ with C++17/OpenMP; python 3.12 with numpy, pandas, scipy, scikit-learn, matplotlib). `MODULES=" "` in the environment turns module loading off.
    - walltimes: lower them if the queue has a shorter limit
 3. Get the code and set up (login node, light work only):
