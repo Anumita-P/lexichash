@@ -27,7 +27,7 @@ import numpy, pandas, scipy, sklearn, sympy, tqdm, pyfastx, matplotlib
 print("python packages ok: numpy", numpy.__version__, "pandas", pandas.__version__)
 PY
 
-if [ ! -d "$SJS_DIR/.git" ]; then
+if [ ! -d "$SJS_DIR/filtered_fasta" ]; then   # already copied in from your laptop? then nothing to clone
   git clone --depth 1 --filter=blob:none --sparse https://github.com/TavorB/spectral_jaccard_similarity.git "$SJS_DIR"
   (cd "$SJS_DIR" && git sparse-checkout set filtered_fasta groundTruths)
 fi

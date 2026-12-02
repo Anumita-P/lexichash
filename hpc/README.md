@@ -32,7 +32,7 @@ node size of Aqua could not be checked from outside, so they are collected in ON
 4. Look at what `qsub` will receive without submitting anything: `DRY_RUN=1 bash hpc/submit_nctc.sh --limit 1`.
 
 ### No internet on the login node
-Do the downloads on your laptop and copy them: `scp -P 40826 -r sjs be22b004@aqua.iitm.ac.in:` (the sparse clone), and
+Do the downloads on your laptop and copy them: `tar czf sjs.tar.gz --exclude=.git sjs` on the laptop (the fasta files compress about 4x), `scp -P 40826 sjs.tar.gz be22b004@aqua.iitm.ac.in:` and `tar xzf sjs.tar.gz` on Aqua (the sparse clone), and
 `scp -P 40826 SRR11434956_subreads.fastq.gz be22b004@aqua.iitm.ac.in:ecoli_data/` (create the folder first). For python
 packages: on a machine with the same Python version run `pip download -r hpc/requirements.txt -d wheels`, copy `wheels/`, then
 `pip install --no-index --find-links wheels -r hpc/requirements.txt` inside the venv.
