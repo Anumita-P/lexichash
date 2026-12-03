@@ -188,6 +188,60 @@ def cmd_curve(a):
     print("\n".join(L))
 
 
+def cmd_calibration(a):
+    """Are the predicted probabilities usable as a threshold across data sets? Leave-one-data-set-out logistic regression.
+
+    Pools: the alpha 5 candidates the model was trained on, and smaller pools made from them (the 2n / 1n candidates with the longest
+    maximum match, ties random), which have a different share of true pairs. Per data set: mean predicted probability against the observed
+    share of true pairs, Brier score, expected calibration error (10 bins), and precision / recall of 'keep pairs with p >= 0.5' (recall
+    counts all true pairs of the data set, not only those in the pool)."""
+    from sklearn.metrics import brier_score_loss
+    files = sorted(glob.glob(os.path.join(a.feats, "*.csv.gz")))
+    D = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    names = sorted(D.dataset.unique())
+    mk, cols = models()["logreg(y+len)"]
+    rng = np.random.RandomState(0)
+    rows, rel = [], []
+    for name in names:
+        lens = E.read_lengths(os.path.join(a.fasta_dir, name + "_reads.fasta")); n = len(lens)
+        n_true = len(E.load_true_pairs(os.path.join(a.gt_dir, name + ".txt"), lens))
+        test = D[D.dataset == name].reset_index(drop=True); train = D[D.dataset != name]
+        clf = mk().fit(train[cols].values, train.label.values)
+        p = clf.predict_proba(test[cols].values)[:, 1]
+        order = np.lexsort((rng.random_sample(len(test)), -test["y_top1"].values))
+        for pool, size in (("alpha 5", len(test)), ("alpha 2", 2 * n), ("alpha 1", n)):
+            sel = order[:min(size, len(test))]
+            pp, yy = p[sel], test.label.values[sel]
+            bins = np.minimum((pp * 10).astype(int), 9)
+            ece = sum(abs(pp[bins == b].mean() - yy[bins == b].mean()) * (bins == b).sum() for b in range(10) if (bins == b).any()) / len(pp)
+            keep = pp >= 0.5
+            rows.append(dict(dataset=name, pool=pool, n_pool=len(sel), base_rate=yy.mean(), mean_p=pp.mean(), brier=brier_score_loss(yy, pp), ece=ece,
+                             n_kept=int(keep.sum()), precision=(yy[keep].mean() if keep.any() else np.nan), recall=yy[keep].sum() / n_true,
+                             recall_pool=yy.sum() / n_true))
+            if pool == "alpha 5":
+                rel.append(pd.DataFrame(dict(bin=bins, p=pp, y=yy)))
+        print(name, flush=True)
+    df = pd.DataFrame(rows)
+    df.to_csv(a.out + "_calibration.csv", index=False)
+    R = pd.concat(rel).groupby("bin").agg(n=("y", "size"), mean_p=("p", "mean"), observed=("y", "mean")).reset_index()
+    L = ["# Calibration of the learned pair scorer across data sets", "",
+         "Logistic regression on match lengths and read lengths, trained on the other 40 data sets (alpha 5 pools), %d data sets. "
+         "Smaller pools are the 2n and 1n candidates with the longest maximum match." % len(names), "",
+         "| pool | share of true pairs in the pool (mean, min-max) | mean predicted p (mean, min-max) | mean abs. gap | ECE (mean) | Brier (mean) | pairs kept at p >= 0.5 (mean, min-max) | precision at p >= 0.5 (mean, min-max) | recall at p >= 0.5 (mean, min-max) | recall of the whole pool (mean, min-max) |",
+         "|---|---|---|---|---|---|---|---|---|---|"]
+    f = lambda x: "%.3f (%.3f-%.3f)" % (x.mean(), x.min(), x.max())
+    for pool in ("alpha 5", "alpha 2", "alpha 1"):
+        g = df[df.pool == pool]
+        L.append("| %s | %s | %s | %.3f | %.3f | %.3f | %.0f (%d-%d) | %s | %s | %s |" % (
+            pool, f(g.base_rate), f(g.mean_p), (g.mean_p - g.base_rate).abs().mean(), g.ece.mean(), g.brier.mean(),
+            g.n_kept.mean(), g.n_kept.min(), g.n_kept.max(), f(g.precision.dropna()), f(g.recall), f(g.recall_pool)))
+    L += ["", "Reliability, alpha 5 pools of all held-out data sets pooled:", "", "| predicted p (bin) | pairs | mean predicted | observed share true |", "|---|---|---|---|"]
+    for _, r in R.iterrows():
+        L.append("| %.1f-%.1f | %d | %.3f | %.3f |" % (r.bin / 10, (r.bin + 1) / 10, r.n, r.mean_p, r.observed))
+    open(a.out + "_calibration.md", "w").write("\n".join(L) + "\n")
+    print("\n".join(L))
+
+
 def summary(df, path):
     order = ["maxy", "expdecay(0.1,100)", "meantop100", "logreg(y)", "logreg(y+len)", "gbm(y)", "gbm(y+len)", "mlp(y+len)"]
     order = [o for o in order if o in set(df.scorer)]
@@ -226,8 +280,11 @@ def main():
     c.add_argument("--feats", required=True); c.add_argument("--fasta-dir", required=True); c.add_argument("--gt-dir", required=True)
     c.add_argument("--out", required=True); c.add_argument("--sizes", type=int, nargs="+", default=[2, 5, 10, 20, 29])
     c.add_argument("--draws", type=int, default=3)
+    k = sub.add_parser("calibration")
+    k.add_argument("--feats", required=True); k.add_argument("--fasta-dir", required=True); k.add_argument("--gt-dir", required=True)
+    k.add_argument("--out", required=True)
     a = ap.parse_args()
-    {"features": cmd_features, "loo": cmd_loo, "curve": cmd_curve}[a.cmd](a)
+    {"features": cmd_features, "loo": cmd_loo, "curve": cmd_curve, "calibration": cmd_calibration}[a.cmd](a)
 
 
 if __name__ == "__main__":
