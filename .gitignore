@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# macOS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Build output and results copied from the cluster (small result tables under evaluation/results are kept)
+*.o
+lexichash_b*
+lh_results_*.tar.gz
+*.tar.gz
