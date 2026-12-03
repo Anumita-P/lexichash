@@ -138,3 +138,11 @@ Reads are mapped with minimap2 (`mappy`); a read is kept only if it maps uniquel
 overlap each other like the NCTC sets. Truth = reference intervals overlapping with theta >= 0.2 (same logic as `simulate_reads.py`); the `_fwd` files are the
 single-strand control. `tests/test_prepare_long_reads.py` simulates noisy reads with known positions and checks the truth (Jaccard 0.998 against the
 position-based truth) and BAM against FASTA input.
+
+## Equal-budget multi-scale test (batch 22)
+`multiscale_equal_budget.py` spends the same 500 masks on one scale or on several (maximum match lengths 16 to 32) and compares them on the 41 NCTC data
+sets (3 mask seeds). The C++ program is run once per data set and seed; a sketch of scale K is the first K bases of the scale-32 sketch (checked), so every
+configuration is computed exactly from one y matrix by capping each group of masks at its K. `run` writes `runs/NAME.csv`, `summary` writes the tables
+(`results/multiscale_equal_budget/equal_budget_summary.md`, with paired differences and bootstrap intervals over data sets). `multiscale_k64_check.py`
+repeats the comparison with Python sketches for scale 64 on 8 data sets (`k64_check_summary.md`). `tests/test_multiscale_equal_budget.py` checks the arithmetic.
+
