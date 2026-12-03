@@ -120,3 +120,12 @@ allowed) is chosen in all 41 rounds, so the choice does not depend on the data s
 * `summarize_sim_rc.py` tabulates the cluster runs (`hpc/submit_simulate.sh`): mean AUPRC per pool, data type, rc setting and scorer, and the paired
   effect of the rc settings.
 * `results/sim_rc_selftest/`: one run on a random 1.5 Mb genome, only to show that the pipeline works (not a result: random sequence has no repeats).
+
+## Learned pair scorer and secondary metrics (batch 20)
+`pair_classifier.py` asks whether a model trained on the match lengths of a read pair beats the best fixed score (mean of the top 100 match lengths).
+`features` runs the C++ program on every data set (500 masks, alpha 5, no reverse complements, mask seed 1) and writes one row per candidate pair
+(`*.csv.gz`, about 7 MB for the 41 data sets, not kept in the repository); `loo` trains on 40 data sets and scores the 41st, for logistic regression,
+gradient boosting and a small neural network (MLP), each with and without the read lengths, and writes the table `loo.md` and `loo_long.csv`
+(`results/pair_classifier/`). `lh_eval.py` now has `load_theta`, `theta_array` and `secondary_metrics` (Spearman and Pearson of score against
+ground-truth theta on the true pairs that were scored, and a tie-aware top-k overlap); `tests/test_secondary_metrics.py` checks them.
+Each run takes about 25 minutes (features) plus 25 minutes (leave-one-out) on two cores.
