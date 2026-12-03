@@ -463,7 +463,7 @@ Results (copied to `evaluation/results/ecoli_runtime/`): CPU-min, one CPU. Pytho
 Correction to what I said while the runs were queued: the original Python package is parallel as well (`multiprocessing.Pool` with `--n_cpu` in `sketching` and `prefix_tree_multiproc`, `LexicHash.py` L99 and L263), so the 27.5-fold C++ speed-up must not be reported as "C++ is 32 times faster than Python on 40 CPUs" (98.2 / 3.1). The fair comparison needs the Python package at the same number of processes.
 | File | Lines | Kind | What and why |
 |---|---|---|---|
-| `evaluation/ecoli_runtime_benchmark.py` | `thread_method`, `is_threaded`, `command` (L143-L167), thread table in `summary` | EDIT | Method `py_lexichash_tN` (Python package with `--n_cpu N`) next to `cpp_tN`; the scaling table has a method column and takes the 1-CPU run of the same family as baseline. |
+| `evaluation/ecoli_runtime_benchmark.py` | `thread_method`, `is_threaded`, `command` (L145-L169), thread table in `summary` | EDIT | Method `py_lexichash_tN` (Python package with `--n_cpu N`) next to `cpp_tN`; the scaling table has a method column and takes the 1-CPU run of the same family as baseline. |
 | `hpc/submit_ecoli.sh`, `hpc/job_ecoli_run.sh`, `hpc/README.md` | method `case`, comment, part B | EDIT | Submit and document `py_lexichash_tN` (job name `ec_pylht8_126923`, 10 h limit, whole node). |
 | `hpc/tests/test_hpc_scripts.sh` | checks after the E. coli runs | EDIT | `py_lexichash_t2` run and the table title. All hpc tests pass. |
 | `evaluation/results/ecoli_runtime/` | 2 files | NEW | The table above and its set-up. |
