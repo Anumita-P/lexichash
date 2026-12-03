@@ -36,6 +36,28 @@ msg="$(bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129" --seeds "1" --n
 echo "$msg" | grep -q "submitted 0 job(s), skipped 2" || fail "restart-safety: $msg"; ok "finished data sets are skipped"
 bash "$ROOT/hpc/submit.sh" job_nctc_summary.sh nctc_summary 1 00:10:00 ALPHAS=5 >/dev/null
 [ -s "$RESULTS_DIR/multi_nctc/multi_dataset_summary.md" ] || fail "summary"; ok "NCTC summary written"
+# 2b. MinHash baseline job (one k, one seed, few hash functions) and its summary
+MH_KS="14" bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080" --seeds "1" --n-hash 50 --evals "minhash"
+[ -s "$RESULTS_DIR/minhash_nctc/NCTC1080.csv" ] || fail "minhash result for NCTC1080"; ok "MinHash baseline job produced a result file"
+python3 "$ROOT/evaluation/minhash_summary.py" --minhash-dir "$RESULTS_DIR/minhash_nctc" \
+  --long-csv "$RESULTS_DIR/multi_nctc/multi_dataset_long.csv" --out "$T/minhash_vs_lexichash" >/dev/null || fail "minhash summary"
+[ -s "$T/minhash_vs_lexichash.md" ] || fail "minhash summary file"; ok "MinHash summary written"
+# 2c. simulated-read job (needs a compiled PBSIM3: PBSIM=<executable> PBSIM_DATA=<its data folder>; skipped if not given)
+if [ -x "${PBSIM:-/nonexistent}" ] && [ -d "${PBSIM_DATA:-/nonexistent}" ]; then
+  export SIM_GENOME_DIR="$T/genomes"; mkdir -p "$SIM_GENOME_DIR"
+  python3 -c "
+import random; random.seed(3); g=''.join(random.choice('ACGT') for _ in range(120000))
+open('$SIM_GENOME_DIR/rnd.fa','w').write('>c1\\n'+'\\n'.join(g[i:i+80] for i in range(0,len(g),80))+'\\n')"
+  bash "$ROOT/hpc/submit_simulate.sh" --sim-seeds "1" --depth 6 --seeds "1" --n-hash 50
+  for v in mixed fwd; do [ -s "$RESULTS_DIR/sim_rc/rnd_s1_${v}_summary.csv" ] || fail "simulate result ($v)"; done
+  [ -s "$RESULTS_DIR/sim_rc/rnd_s1_truth_summary.json" ] || fail "simulate truth summary"
+  msg="$(bash "$ROOT/hpc/submit_simulate.sh" --sim-seeds "1" --depth 6 --seeds "1" --n-hash 50 2>&1)"
+  echo "$msg" | grep -q "submitted 0 job(s), skipped 1" || fail "simulate restart: $msg"
+  python3 "$ROOT/evaluation/summarize_sim_rc.py" --sim-dir "$RESULTS_DIR/sim_rc" --out "$T/sim_rc" >/dev/null || fail "sim summary"
+  [ -s "$T/sim_rc.md" ] || fail "sim summary file"; ok "simulated-read jobs, restart-safety and summary"
+else
+  echo "skip: simulated-read job (set PBSIM and PBSIM_DATA to test it)"
+fi
 
 # 3. E. coli: prepare (from a synthetic FASTQ) and runs of the three methods
 mkdir -p "$ECOLI_DIR"; cp "${SYN_FASTQ:-/tmp/syn.fastq.gz}" "$ECOLI_DIR/SRR11434956_subreads.fastq.gz"
@@ -43,10 +65,14 @@ bash "$ROOT/hpc/submit_ecoli.sh" --methods "cpp py_lexichash py_minhash" --sizes
 for m in cpp py_lexichash py_minhash; do for s in 300 600; do
   grep -q ',ok' "$ECOLI_DIR/results/${m}_${s}.csv" || fail "ecoli $m $s"
 done; done; ok "E. coli jobs produced result files (one per method and size)"
+bash "$ROOT/hpc/submit_ecoli.sh" --methods "cpp_t2 py_lexichash_t2" --sizes "600" --skip-prepare
+grep -q 'py_lexichash_t2,600,.*,ok' "$ECOLI_DIR/results/py_lexichash_t2_600.csv" || fail "ecoli py_lexichash_t2"; ok "Python multi-process run (py_lexichash_t2)"
+grep -q 'cpp_t2,600,.*,ok' "$ECOLI_DIR/results/cpp_t2_600.csv" || fail "ecoli cpp_t2"; ok "C++ thread-scaling run (cpp_t2)"
 msg="$(bash "$ROOT/hpc/submit_ecoli.sh" --methods "cpp" --sizes "300 600" 2>&1)"
 echo "$msg" | grep -q "submitted 0 run job" || fail "ecoli restart: $msg"; ok "finished E. coli runs are skipped"
 bash "$ROOT/hpc/submit.sh" job_ecoli_summary.sh ec_summary 1 00:10:00 >/dev/null
 [ -s "$ECOLI_DIR/runtime_summary.md" ] || fail "ecoli summary"; ok "E. coli summary written"
+grep -q "Thread / process scaling" "$ECOLI_DIR/runtime_summary.md" || fail "thread-scaling table"; ok "thread-scaling table in the summary"
 
 # 4. generic command job and collection
 bash "$ROOT/hpc/submit.sh" job_cmd.sh cmdtest 1 00:10:00 LH_CMD='echo "binary: $LH_BIN"; test -x "$LH_BIN"' >/dev/null
@@ -73,3 +99,13 @@ msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_
 echo "$msg" | grep -q "submitted 2 job(s)" || fail "limit: $msg"; echo "$msg" | grep -q "queue limit reached" || fail "limit hint: $msg"
 msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_nctc.sh" --only "NCTC1080 NCTC129 NCTC9001 NCTC9002" 2>&1)" || fail "second run exited with an error"
 echo "$msg" | grep -q "2 already queued or running" || fail "no double submission: $msg"; ok "queue limit: stops quietly, jobs not submitted twice"
+
+# 8. E. coli: per-user queue limit stops quietly, a queued run is not submitted twice, whole-node memory
+export ECOLI_DIR="$T/ecoli_limit" LOG_DIR="$T/logs_limit"; rm -f "$LIMIT_COUNT"
+msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_ecoli.sh" --skip-prepare --methods "cpp" --sizes "1000 2000 3000 4000" 2>&1)" || fail "ecoli limit run exited with an error: $msg"
+echo "$msg" | grep -q "submitted 2 run job(s)" || fail "ecoli limit: $msg"; echo "$msg" | grep -q "queue limit reached" || fail "ecoli limit hint: $msg"
+msg="$(QSUB="$T/limit_qsub.sh" QSTAT="$T/limit_qstat.sh" bash "$ROOT/hpc/submit_ecoli.sh" --skip-prepare --methods "cpp" --sizes "1000 2000 3000 4000" 2>&1)" || fail "ecoli second run exited with an error"
+echo "$msg" | grep -q "2 already queued or running" || fail "ecoli no double submission: $msg"
+printf '#!/bin/bash\necho "$@" > "%s/rec_args.txt"\necho 999.rec\n' "$T" > "$T/rec_qsub.sh"; chmod +x "$T/rec_qsub.sh"
+rm -rf "$T/logs_rec"; LOG_DIR="$T/logs_rec" QSUB="$T/rec_qsub.sh" NODE_CORES=40 bash "$ROOT/hpc/submit_ecoli.sh" --skip-prepare --methods "py_lexichash" --sizes "126923" >/dev/null 2>&1
+grep -q "select=1:ncpus=40:mem=180gb -l place=excl" "$T/rec_args.txt" || fail "whole-node memory: $(cat "$T/rec_args.txt")"; ok "E. coli: queue limit, no double submission, whole-node memory"

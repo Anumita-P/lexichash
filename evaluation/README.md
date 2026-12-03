@@ -45,7 +45,7 @@ For a pair of reads, each mask `m` gives a shared-prefix length `y_m` of the two
 **Reverse-complement settings.** `no_rc`: run without reverse complements. `rc_strand_aware`: reverse
 complements on and the sketch rows chosen to match the strand of the pair. `rc_fwd_rows_only`: reverse
 complements on, but `y` taken from the forward rows only, which is what `refine_match_pairs()` in
-`experiment with lexichash/` does.
+`experiment with lexichash/` did before the batch 3 strand fix (it now scores like `rc_strand_aware`).
 
 ## Things to keep in mind
 
@@ -73,3 +73,50 @@ python3 evaluation/multiscale_eval.py --fasta NCTC1080_reads.fasta.gz --gt NCTC1
 
 Add `--rc` to `mask_ablation.py` for data with both strands (about 6x slower). The runs use CPU only (the C++ code uses OpenMP threads,
 the scoring uses numpy); more cores make them faster, a GPU does not.
+
+## Reverse-complement analysis (batch 12)
+
+* `strand_composition.py` estimates the strand of every true pair from the reads (k-mers shared with the read and with its reverse
+  complement; k = 20, a call needs at least twice as many shared k-mers on one strand and at least 10). Needed because the 41 NCTC ground truths
+  have no strand column (`prepare_nctc.py` writes '+' everywhere). Check on P. falciparum, whose ground truth has real labels: the
+  calls that are made agree with the labels for 99.4 % of the pairs, about 40 % of the pairs stay undecided (AT-rich, low-complexity reads share
+  k-mers with their own reverse complement); the estimate of the opposite-strand share is 47.5 % against 48.2 % in the labels.
+  Result in `results/strand_composition.csv`: all 41 NCTC data sets have at most 1.5 % opposite-strand pairs (pooled 0.3 % of the decided
+  pairs, 3.9 % undecided); P. falciparum 47.5 %. So the reverse-complement settings can be judged on one data set only (P. falciparum).
+* `plot_rc_analysis.py` draws `results/rc_analysis.{png,svg}` (AUPRC of max-y, exp-decay and mean of top 100 in the three settings for a
+  mixed-strand and a single-strand data set, plus the opposite-strand share of every data set) and writes `results/rc_analysis_table.md`
+  (same numbers with the paired change and the number of seeds in which the new scorer wins). The command is in the docstring.
+
+## MinHash baseline (batch 13)
+
+* `minhash_baseline.py` runs MinHash with the pairing and scoring code of the original repository (`LexicHash-main/LexicHash/MinHash.py`,
+  `pairwise_comparison`) and a vectorised sketching step (the original needs hours per data set: 500 Python-level hash functions over
+  every k-mer). Hash: `(a * code + b) mod p` on the 2-bit k-mer code, p and the coefficient range as in the original; checked by
+  `tests/test_minhash_sketch.py` (equals the definition, share of equal entries estimates the k-mer Jaccard similarity, reverse
+  complements, original pairing returns the overlapping pair only). Pools: `all_returned` (what MinHash returns) and `top_5n` (its 5n best
+  pairs, the size of the LexicHash `pipeline_a5` pool). Same ground truth and metrics as every other run.
+* `minhash_summary.py` joins those files with `results/nctc41_aqua/multi_dataset_long.csv` and writes the comparison tables (mean over data
+  sets, paired differences with bootstrap intervals, best k per data set).
+* On the cluster: `bash hpc/submit_nctc.sh --evals minhash` (one job per data set, k = 10 12 14 16 20, seeds 1-3), then
+  `python3 evaluation/minhash_summary.py --minhash-dir ~/lh_results/minhash_nctc --long-csv evaluation/results/nctc41_aqua/multi_dataset_long.csv --out ~/lh_results/minhash_vs_lexichash`.
+* Preliminary (NCTC1080, seed 1, 500 hash functions, pool top_5n): MinHash AUPRC 0.768 (k=10), 0.938 (k=12), 0.936 (k=14), 0.908 (k=16),
+  0.773 (k=20), against LexicHash 0.825 (max-y), 0.916 (exp-decay), 0.932 (mean of top 100). A well-chosen k gives MinHash the same accuracy
+  as the new LexicHash scorers on this data set; a badly chosen k loses 0.15-0.17. The 41-data-set run decides whether this holds generally.
+
+## Leave-one-data-set-out parameter choice (batch 14)
+
+`loo_parameter_selection.py` chooses the scorer parameters (decay x top-k grid, and the other score families) on 40 NCTC data sets and
+scores them on the 41st, for every data set, from the raw files of the 41-data-set run. Output: `results/nctc41_aqua/loo_parameter_selection.{md,csv}`.
+Result (pool pipeline_a5, mean AUPRC): max-y 0.776, code default (decay 0.1, top 100) 0.899, leave-one-out choice 0.914 (+0.138 over max-y,
+95 % interval +0.119 to +0.158, better on 41 of 41); the same candidate (decay 0.01, top 100; mean of the top 100 when all families are
+allowed) is chosen in all 41 rounds, so the choice does not depend on the data set it is scored on. All pairs: 0.799, 0.941, 0.954.
+
+## Simulated reverse-complement test (batch 15)
+* `simulate_reads.py` simulates reads with PBSIM3 from a reference genome (PBSIM places reads on both strands) and writes the reads, a 0-based
+  `i j a strand` ground truth computed from the true positions (theta = o / (l1 + l2 - o) >= 0.2 as everywhere else; `a` is scaled by the read/reference
+  length ratio so that `lh_eval.load_true_pairs` gives the same pairs), and a single-strand control: the same reads, each minus-strand read
+  reverse-complemented back. Mixed against control isolates the effect of strand mixing. Checks: the strand labels agree 100 % with the independent
+  k-mer estimate of `strand_composition.py`; `tests/test_simulate_reads.py` (arithmetic, and a real PBSIM run when `PBSIM` and `PBSIM_DATA` are set).
+* `summarize_sim_rc.py` tabulates the cluster runs (`hpc/submit_simulate.sh`): mean AUPRC per pool, data type, rc setting and scorer, and the paired
+  effect of the rc settings.
+* `results/sim_rc_selftest/`: one run on a random 1.5 Mb genome, only to show that the pipeline works (not a result: random sequence has no repeats).
