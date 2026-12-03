@@ -146,3 +146,6 @@ configuration is computed exactly from one y matrix by capping each group of mas
 (`results/multiscale_equal_budget/equal_budget_summary.md`, with paired differences and bootstrap intervals over data sets). `multiscale_k64_check.py`
 repeats the comparison with Python sketches for scale 64 on 8 data sets (`k64_check_summary.md`). `tests/test_multiscale_equal_budget.py` checks the arithmetic.
 
+## Simulated reads with both strands (batch 23)
+`summarize_sim_rc.py` (unchanged) summarised the PBSIM3 runs of `hpc/submit_simulate.sh`: `results/sim_rc/sim_rc_summary.md` (tables), `sim_rc_summary_long.csv`, and the per-data-set summaries and truth summaries in `results/sim_rc/per_set/`. Four genomes x 3 simulation seeds are in; *P. falciparum* was killed at the 4-hour limit and was resubmitted with 12 hours.
+
