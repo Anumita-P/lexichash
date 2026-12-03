@@ -129,3 +129,12 @@ gradient boosting and a small neural network (MLP), each with and without the re
 (`results/pair_classifier/`). `lh_eval.py` now has `load_theta`, `theta_array` and `secondary_metrics` (Spearman and Pearson of score against
 ground-truth theta on the true pairs that were scored, and a tie-aware top-k overlap); `tests/test_secondary_metrics.py` checks them.
 Each run takes about 25 minutes (features) plus 25 minutes (leave-one-out) on two cores.
+
+## Real HiFi and Nanopore reads (batch 21)
+`prepare_long_reads.py` turns real reads of a genome that has a reference (PacBio HiFi BAM/FASTQ, Nanopore FASTA/FASTQ) into evaluation sets in the layout of
+the NCTC ones: `NAME_reads.fasta` and a 0-based `NAME.txt` truth (`i j a strand`), so `pair_classifier.py features` and `lh_eval.py` read them unchanged.
+Reads are mapped with minimap2 (`mappy`); a read is kept only if it maps uniquely (MAPQ >= 20, one hit covering >= 80 % of the read, no second hit covering
+>= 20 %). Windows of the largest contig are cut out (`--n-windows`, `--n-reads`) and thinned to `--depth` coverage, so each window has about 1000 reads that
+overlap each other like the NCTC sets. Truth = reference intervals overlapping with theta >= 0.2 (same logic as `simulate_reads.py`); the `_fwd` files are the
+single-strand control. `tests/test_prepare_long_reads.py` simulates noisy reads with known positions and checks the truth (Jaccard 0.998 against the
+position-based truth) and BAM against FASTA input.
