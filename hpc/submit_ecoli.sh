@@ -2,7 +2,7 @@
 # E. coli runtime benchmark: one prepare job, then one job per (method, size), started when prepare has finished.
 #   hpc/submit_ecoli.sh [--methods "cpp py_lexichash py_minhash"] [--sizes "10000 30000 50000 70000 90000 113378 126923"]
 #                       [--skip-prepare] [--shared]
-# Default methods: cpp py_lexichash. cpp_tN (N = 2, 4, 8, ...) is the C++ program with N threads (thread scaling of the wall time). Add py_minhash for the paper's baseline (very slow: quadratic in the number of reads).
+# Default methods: cpp py_lexichash. cpp_tN and py_lexichash_tN (N = 2, 4, 8, ...) run the C++ program / the Python package with N threads or processes (scaling of the wall time). Add py_minhash for the paper's baseline (very slow: quadratic in the number of reads).
 # --shared asks for a single core instead of the whole node (shorter queue, less reliable timings).
 # A (method, size) that already has a result file is not submitted again.
 set -euo pipefail
@@ -38,6 +38,7 @@ for method in $METHODS; do
     cpp) short=cpp; wall="$WALL_ECOLI_CPP"; mem=16gb ;;
     py_lexichash) short=pylh; wall="$WALL_ECOLI_PYLH"; mem=24gb ;;
     py_minhash) short=pymh; wall="$WALL_ECOLI_PYMH"; mem=64gb ;;
+    py_lexichash_t[0-9]*) short="pylht${method#py_lexichash_t}"; wall="$WALL_ECOLI_PYLH"; mem=24gb ;;   # Python with N processes
     cpp_t[0-9]*) short="cppt${method#cpp_t}"; wall="$WALL_ECOLI_CPP"; mem=16gb ;;   # C++ with N threads: whole node, wall-time scaling
     *) echo "unknown method $method" >&2; exit 2 ;;
   esac

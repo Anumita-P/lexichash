@@ -52,6 +52,7 @@ per-data-set files in `runs/`. Logs: `~/lh_logs/nctc_<name>.out` and `.err`.
 bash hpc/submit_ecoli.sh                                  # prepare + C++ and Python LexicHash, 7 sizes
 bash hpc/submit_ecoli.sh --methods py_minhash --sizes "10000 30000 50000"   # the paper's baseline, small sizes first
 bash hpc/submit_ecoli.sh --methods "cpp_t4 cpp_t8 cpp_t16 cpp_t40" --sizes 126923 --skip-prepare   # C++ thread scaling of the wall time
+bash hpc/submit_ecoli.sh --methods "py_lexichash_t4 py_lexichash_t8 py_lexichash_t16 py_lexichash_t40" --sizes 126923 --skip-prepare   # the same for the original Python package (multiprocessing.Pool)
 bash hpc/submit.sh job_ecoli_summary.sh ec_summary 1 00:30:00             # when they are done
 ```
 - The prepare job downloads the FASTQ if it is not in `~/ecoli_data/`. Checked on 2 Dec 2026: the Aqua login node cannot reach the ENA server

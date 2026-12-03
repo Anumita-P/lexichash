@@ -1,5 +1,5 @@
 #!/bin/bash
-# ONE (method, size) of the E. coli runtime benchmark, on one CPU (cpp_tN: N threads). Variables: METHOD (cpp|py_lexichash|py_minhash|cpp_tN) SIZE
+# ONE (method, size) of the E. coli runtime benchmark, on one CPU (cpp_tN: N threads). Variables: METHOD (cpp|py_lexichash|py_minhash|cpp_tN|py_lexichash_tN) SIZE
 # CPU time and peak memory are taken from the kernel's accounting of the child process, so they are valid on a shared
 # node, but submit_ecoli.sh asks for the whole node by default so that cache and memory bandwidth are not shared either.
 source "${LH_JOB_ENV:?not set: submit this through hpc/submit.sh}"; source "$LH_ROOT/hpc/common.sh"
