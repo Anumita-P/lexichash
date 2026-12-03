@@ -140,6 +140,54 @@ def cmd_loo(a):
     summary(pd.DataFrame(rows), a.out + ".md")
 
 
+def cmd_curve(a):
+    """Learning curve: AUPRC on 12 fixed held-out data sets when the model is trained on m of the other 29 (3 random draws each)."""
+    files = sorted(glob.glob(os.path.join(a.feats, "*.csv.gz")))
+    D = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    names = sorted(D.dataset.unique())
+    rng = np.random.RandomState(0)
+    test_names = sorted(rng.choice(names, 12, replace=False).tolist())
+    pool = [x for x in names if x not in test_names]
+    M = models()
+    use = {k: M[k] for k in ("logreg(y+len)", "gbm(y+len)")}
+    info = {}
+    for name in test_names:
+        lens = E.read_lengths(os.path.join(a.fasta_dir, name + "_reads.fasta")); n = len(lens)
+        yt = E.true_pair_labels(E.load_true_pairs(os.path.join(a.gt_dir, name + ".txt"), lens), n)
+        t = D[D.dataset == name]
+        info[name] = (n, yt, t, E.pair_index(t.a.values, t.b.values, n))
+
+    def auprc(score_fn):
+        out = []
+        for name in test_names:
+            n, yt, t, idx = info[name]
+            full = np.zeros(n * (n - 1) // 2); full[idx] = score_fn(t) + 1e-12
+            out.append(E.evaluate_arrays(full, yt)["auprc"])
+        return float(np.mean(out))
+
+    rows = [dict(model="meantop100 (no training)", m=0, draw=0, auprc=auprc(lambda t: t["y_mean100"].values)),
+            dict(model="maxy (no training)", m=0, draw=0, auprc=auprc(lambda t: t["y_top1"].values))]
+    for m in a.sizes:
+        for draw in range(a.draws):
+            chosen = rng.choice(pool, m, replace=False)
+            tr = D[D.dataset.isin(chosen)]
+            for mname, (mk, cols) in use.items():
+                clf = mk().fit(tr[cols].values, tr.label.values)
+                rows.append(dict(model=mname, m=m, draw=draw, auprc=auprc(lambda t: clf.predict_proba(t[cols].values)[:, 1])))
+            print("m=%d draw %d done" % (m, draw), flush=True)
+    df = pd.DataFrame(rows)
+    df.to_csv(a.out + "_curve.csv", index=False)
+    g = df.groupby(["model", "m"]).auprc.agg(["mean", "std", "count"]).reset_index()
+    L = ["# Learning curve of the learned pair scorer", "",
+         "Test: 12 fixed held-out data sets (%s). Training: m data sets drawn at random from the other 29 (3 draws, mean and std over draws). "
+         "No reverse complements, 500 masks, alpha 5 pool, AUPRC over all pairs." % ", ".join(test_names), "",
+         "| model | m training data sets | mean AUPRC | std over draws |", "|---|---|---|---|"]
+    for _, r in g.iterrows():
+        L.append("| %s | %d | %.4f | %s |" % (r["model"], r["m"], r["mean"], "" if np.isnan(r["std"]) else "%.4f" % r["std"]))
+    open(a.out + "_curve.md", "w").write("\n".join(L) + "\n")
+    print("\n".join(L))
+
+
 def summary(df, path):
     order = ["maxy", "expdecay(0.1,100)", "meantop100", "logreg(y)", "logreg(y+len)", "gbm(y)", "gbm(y+len)", "mlp(y+len)"]
     order = [o for o in order if o in set(df.scorer)]
@@ -174,8 +222,12 @@ def main():
     l = sub.add_parser("loo")
     l.add_argument("--feats", required=True); l.add_argument("--fasta-dir", required=True); l.add_argument("--gt-dir", required=True)
     l.add_argument("--out", required=True)
+    c = sub.add_parser("curve")
+    c.add_argument("--feats", required=True); c.add_argument("--fasta-dir", required=True); c.add_argument("--gt-dir", required=True)
+    c.add_argument("--out", required=True); c.add_argument("--sizes", type=int, nargs="+", default=[2, 5, 10, 20, 29])
+    c.add_argument("--draws", type=int, default=3)
     a = ap.parse_args()
-    {"features": cmd_features, "loo": cmd_loo}[a.cmd](a)
+    {"features": cmd_features, "loo": cmd_loo, "curve": cmd_curve}[a.cmd](a)
 
 
 if __name__ == "__main__":
