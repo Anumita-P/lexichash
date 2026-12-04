@@ -128,6 +128,32 @@ vector<string> read_fasta(const string &fasta_path, size_t max_k) {
 long long mask_seed = -1; // set with --seed; negative means "use random_device"
 string mask_file_path;    // set with --mask_file
 
+// Mask orders. Default (cyclic) mode: a mask entry m in 0..3 means rank(b) = (b - m) mod 4, so the preferred base is m and the
+// order cycles A -> T -> G -> C (4 of the 24 possible orders). Permutation mode (a mask file with 4 digits per position, see
+// load_masks): an entry is an index 0..23 into PERM_ORDER, the four bases from most to least preferred, so any order is allowed.
+bool perm_mode = false;
+int PERM_ORDER[24][4]; // PERM_ORDER[p][r] = base with rank r under permutation p
+int PERM_RANK[24][4];  // PERM_RANK[p][b] = rank of base b under permutation p
+void init_perm_tables()
+{
+    int a[4] = {0, 1, 2, 3};
+    int p = 0;
+    do
+    {
+        for (int r = 0; r < 4; ++r)
+        {
+            PERM_ORDER[p][r] = a[r];
+            PERM_RANK[p][a[r]] = r;
+        }
+        ++p;
+    } while (next_permutation(a, a + 4));
+}
+inline int preferred_base(int m) { return perm_mode ? PERM_ORDER[m][0] : m; }
+inline int base_rank(int b, int m) { return perm_mode ? PERM_RANK[m][b] : (b - m + 4) % 4; }
+// Base used to pad a substring that runs past the read end. Cyclic mode keeps the original value (m ^ 3, as in the Python
+// code; not always the last-ranked base); permutation mode uses the last-ranked base.
+inline int pad_base(int m) { return perm_mode ? PERM_ORDER[m][3] : (m ^ 3); }
+
 vector<vector<int>> get_masks(int n_masks, int max_k)
 {
     vector<vector<int>> masks(n_masks, vector<int>(max_k));
@@ -151,8 +177,10 @@ vector<vector<int>> get_masks(int n_masks, int max_k)
     return masks;
 }
 
-// Mask file format: one mask per line, max_k characters, each one of 0,1,2,3
-// (0=A, 1=T, 2=G, 3=C, the same encoding as BASE_TO_INT and the Python code).
+// Mask file formats (bases 0=A, 1=T, 2=G, 3=C, the same encoding as BASE_TO_INT and the Python code), one mask per line:
+//   cyclic:      max_k characters, each 0-3 = the preferred base of that position (order cycles from it);
+//   permutation: 4*max_k characters, 4 per position = the order of the four bases at that position, most preferred first
+//                (e.g. "0123" = A,T,G,C). All lines of a file must use the same format.
 bool load_masks(const string &path, int max_k, vector<vector<int>> &masks)
 {
     ifstream in(path);
@@ -160,30 +188,60 @@ bool load_masks(const string &path, int max_k, vector<vector<int>> &masks)
         return false;
     masks.clear();
     string line;
+    int file_mode = -1; // 0 cyclic, 1 permutation
     while (getline(in, line))
     {
         while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
             line.pop_back();
         if (line.empty())
             continue;
-        if ((int)line.size() != max_k)
+        int mode = (int)line.size() == max_k ? 0 : ((int)line.size() == 4 * max_k ? 1 : -1);
+        if (mode < 0)
         {
             cerr << "Error: mask file " << path << " has a line of length " << line.size()
-                 << " but max_k is " << max_k << "\n";
+                 << " but max_k is " << max_k << " (expected " << max_k << " or " << 4 * max_k << ")\n";
             exit(1);
         }
-        vector<int> mask(max_k);
-        for (int j = 0; j < max_k; ++j)
+        if (file_mode >= 0 && mode != file_mode)
         {
-            if (line[j] < '0' || line[j] > '3')
+            cerr << "Error: mask file " << path << " mixes the cyclic and permutation formats\n";
+            exit(1);
+        }
+        file_mode = mode;
+        for (char c : line)
+            if (c < '0' || c > '3')
             {
                 cerr << "Error: mask file " << path << " contains a character other than 0-3\n";
                 exit(1);
             }
-            mask[j] = line[j] - '0';
+        vector<int> mask(max_k);
+        for (int j = 0; j < max_k; ++j)
+        {
+            if (mode == 0)
+            {
+                mask[j] = line[j] - '0';
+                continue;
+            }
+            int ord[4], seen = 0;
+            for (int r = 0; r < 4; ++r)
+            {
+                ord[r] = line[4 * j + r] - '0';
+                seen |= 1 << ord[r];
+            }
+            if (seen != 15)
+            {
+                cerr << "Error: mask file " << path << " has a position whose 4 digits are not an order of 0,1,2,3\n";
+                exit(1);
+            }
+            int p = 0;
+            while (!(PERM_ORDER[p][0] == ord[0] && PERM_ORDER[p][1] == ord[1] && PERM_ORDER[p][2] == ord[2] && PERM_ORDER[p][3] == ord[3]))
+                ++p;
+            mask[j] = p;
         }
         masks.push_back(mask);
     }
+    if (file_mode == 1)
+        perm_mode = true;
     return !masks.empty();
 }
 
@@ -193,7 +251,13 @@ void save_masks(const string &path, const vector<vector<int>> &masks)
     for (const auto &mask : masks)
     {
         for (int x : mask)
-            out << x;
+        {
+            if (perm_mode)
+                for (int r = 0; r < 4; ++r)
+                    out << PERM_ORDER[x][r];
+            else
+                out << x;
+        }
         out << "\n";
     }
 }
@@ -259,9 +323,10 @@ pair<vector<int>, int> get_candidate_locs(const vector<int> &seq, const vector<i
     while (j < MAX_K)
     {
         vector<int> next_idxs;
+        const int pref = preferred_base(mask[j]);
         for (int idx = 0; idx < cur_idxs.size(); ++idx)
         {
-            if (cur_idxs[idx] < seq.size() && seq[cur_idxs[idx]] == mask[j])
+            if (cur_idxs[idx] < seq.size() && seq[cur_idxs[idx]] == pref)
                 next_idxs.push_back(cur_idxs[idx]);
         }
         // cout << "nextids ";
@@ -313,7 +378,7 @@ int extend_candidates(const vector<int> &seq, const vector<int> &mask, vector<in
         {
             if (loc + j < seq.size())
             {
-                int bm = (seq[loc + j] - mask[j] + 4) % 4;
+                int bm = base_rank(seq[loc + j], mask[j]);
                 if (bm < best)
                 {
                     best = bm;
@@ -348,7 +413,7 @@ uint64_t hash_val(const vector<int> &seq, const vector<int> &mask, int lex_first
     {
         for (int i = (int)(mask.size()) - base_extend; i < (int)(mask.size()); ++i)
         {
-            val = val * 4 + (mask[i] ^ 3);
+            val = val * 4 + pad_base(mask[i]);
         }
     }
 
@@ -800,6 +865,7 @@ map<pair<int, pair<int, char>>, int> bottom_up_pair_aggregation(
 
 int main(int argc, char *argv[])
 {
+    init_perm_tables();
     string out_dir;
     string fasta_path;
     string method = "lexichash";
