@@ -557,3 +557,6 @@ Not an effect of strand alone: on the single-strand copy strand-aware scoring is
 Read lengths and error model: PBSIM3 errhmm model with default settings of `hpc/job_simulate.sh`; absolute AUPRC (0.74-0.80) is below the NCTC values (about 0.9) because depth 3 leaves each read with about 2 true partners; compare settings within this table, not across tables.
 Open: the three *P. falciparum* simulations (jobs 2718750-2718752, 12-hour limit, queued 02:04 on 4 Dec) are not in these numbers; the 4-hour jobs of 3 Dec were killed (`PBS: job killed: walltime 14473 exceeded limit 14400`). The real-read evidence for reverse complements is still the *P. falciparum* run of Batch 3.
 
+
+## Batch 24 - merge of batches 20 to 23 into `main` (4 Dec 2026)
+`log-alpha-check` had already been merged on GitHub (PR #9). Merged locally and pushed: `log-alpha-check`, then `sim-rc-results`, which contains `classifier` (Batch 20), `real-reads` (Batch 21), `multiscale-equal-budget` (Batch 22) and `sim-rc-results` (Batch 23), then `origin/main`. No conflicts. All 14 test scripts pass (the two that need the C++ program were run with the prebuilt binary). Branches are left in place on GitHub.
