@@ -23,6 +23,14 @@ Function: `pairwise_comparison`. The line `n_pairs = n_seq * alpha if alpha is n
 That float is later used as a cap on the number of pairs, so the cap did not behave correctly for fractional products.
 Casting to `int` makes the cap an exact integer count in every case.
 
+**Checked against the upstream code (gcgreenberg/LexicHash, 3 Dec 2026), so the paper can state it exactly.** Upstream `LexicHash.py` L231 is
+`n_pairs = n_seq * alpha if alpha is not None else np.inf` and `run_module.py` L38 declares `--alpha` as `type=float`. The only stop in
+`bottom_up_pair_aggregation` (L330) is `if len(pair_match_lens) == n_pairs: return`. A length is an int, so the stop fires only when `n_seq * alpha`
+is a whole number. Run on upstream's function with 7 reads that all share a set at every length (21 possible pairs): alpha 1.0 returns 7 pairs,
+alpha 2.0 returns 14, alpha 2.5 (cap 17.5) returns all 21, alpha 1.5 (cap 10.5) returns all 21. So the report's statement is correct: for a
+non-integer `n_seq * alpha` the cap is never reached and every pair found by the prefix trees is returned. It does not affect integer alpha
+(the usual 1, 5, 10) or an even read count with alpha 0.5, 1.5, 2.5.
+
 | File | Lines | Type |
 |---|---|---|
 | `LexicHash-main/LexicHash/LexicHash.py` | L242 (old L242) | EDIT |
