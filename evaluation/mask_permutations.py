@@ -147,29 +147,41 @@ def boot_ci(d, rng, n=10000):
 
 def cmd_summary(a):
     runs = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(os.path.join(a.out, "runs", "*.csv")))], ignore_index=True)
-    hists = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(os.path.join(a.out, "hist", "*.csv")))], ignore_index=True)
+    hists = pd.concat([pd.read_csv(f, dtype={"label": str}) for f in sorted(glob.glob(os.path.join(a.out, "hist", "*.csv")))],
+                      ignore_index=True)  # dtype: pandas would read the labels "true"/"false" as booleans
     rng = np.random.RandomState(0)
+    arms = [x for x in ARMS if x in set(runs.arm)]
+    seeds_of = {ar: sorted(runs[runs.arm == ar].seed.unique().tolist()) for ar in arms}
     per = runs.groupby(["dataset", "arm", "scorer", "pool"], as_index=False)[["auprc", "auroc"]].mean()
     per.to_csv(os.path.join(a.out, "per_dataset.csv"), index=False)
+
+    def cyc_on(seeds):  # cyclic baseline restricted to the seeds an arm was run with, so every difference is paired by seed
+        r = runs[(runs.arm == "cyclic") & runs.seed.isin(seeds)]
+        return r.groupby(["dataset", "scorer", "pool"], as_index=False)[["auprc"]].mean()
+
     L = ["# Mask permutations: 4 cyclic orders against all 24", "",
-         "%d data sets, seeds %s, 500 masks, max_k 32, min_k 14, alpha 5, no rc. AUPRC averaged over seeds per data set, then over "
-         "data sets; differences paired by data set, 95%% bootstrap interval over data sets (10,000 resamples)." % (
-             runs.dataset.nunique(), sorted(runs.seed.unique().tolist())), ""]
-    arms = [x for x in ARMS if x in set(runs.arm)]
+         "%d data sets, 500 masks, max_k 32, min_k 14, alpha 5, no rc. Seeds: %s. AUPRC averaged over seeds per data set, then over "
+         "data sets; each difference uses the cyclic arm on the same seeds as the other arm, paired by data set; 95%% bootstrap "
+         "interval over data sets (10,000 resamples)." % (
+             runs.dataset.nunique(), "; ".join("%s %s" % (ar, seeds_of[ar]) for ar in arms)), ""]
     for pool in ("pipeline_a5", "all_pairs"):
-        L += ["## Pool %s" % pool, "", "| Scorer | " + " | ".join(arms) + " |", "|---|" + "---|" * len(arms)]
+        L += ["## Pool %s" % pool, "", "| Scorer | " + " | ".join("%s (seeds %s)" % (ar, ",".join(map(str, seeds_of[ar]))) for ar in arms)
+              + " |", "|---|" + "---|" * len(arms)]
         for scorer in ("maxy", "expdecay", "mean100"):
             s = per[(per.pool == pool) & (per.scorer == scorer)]
             L.append("| %s | " % scorer + " | ".join("%.4f" % s[s.arm == ar].auprc.mean() for ar in arms) + " |")
-        L += ["", "| Scorer | Difference | Mean | 95% interval | Better on |", "|---|---|---|---|---|"]
+        L += ["", "| Scorer | Difference (same seeds) | Mean | 95% interval | Better on |", "|---|---|---|---|---|"]
         for scorer in ("maxy", "expdecay", "mean100"):
-            s = per[(per.pool == pool) & (per.scorer == scorer)].pivot(index="dataset", columns="arm", values="auprc").dropna()
             for arm in arms[1:]:
-                d = (s[arm] - s["cyclic"]).values
+                c = cyc_on(seeds_of[arm])
+                c = c[(c.pool == pool) & (c.scorer == scorer)].set_index("dataset").auprc
+                o = per[(per.pool == pool) & (per.scorer == scorer) & (per.arm == arm)].set_index("dataset").auprc
+                d = (o - c).dropna().values
                 lo, hi = boot_ci(d, rng)
-                L.append("| %s | %s - cyclic | %+.4f | %+.4f to %+.4f | %d of %d |" % (scorer, arm, d.mean(), lo, hi, (d > 0).sum(), len(d)))
+                L.append("| %s | %s - cyclic (seeds %s) | %+.4f | %+.4f to %+.4f | %d of %d |" % (
+                    scorer, arm, ",".join(map(str, seeds_of[arm])), d.mean(), lo, hi, (d > 0).sum(), len(d)))
         L.append("")
-    L += ["## Match lengths (all 500 masks; true pairs, and false pairs among 20,000 random pairs)", "",
+    L += ["## Match lengths (all 500 masks; true pairs, and false pairs among 20,000 random pairs; each arm over its own seeds)", "",
           "| Arm | Pairs | Mean y | Mean max y | Share of y >= 14 |", "|---|---|---|---|---|"]
     ycols = ["y%d" % i for i in range(K + 1)]
     for arm in arms:
@@ -181,9 +193,9 @@ def cmd_summary(a):
     L.append("")
     sep = hists.pivot_table(index=["dataset", "seed", "arm"], columns="label", values="mean_y").reset_index()
     sep["gap"] = sep["true"] - sep["false"]
-    g = sep.groupby(["dataset", "arm"]).gap.mean().unstack()
+    g = sep.pivot_table(index=["dataset", "seed"], columns="arm", values="gap")
     for arm in arms[1:]:
-        d = (g[arm] - g["cyclic"]).values
+        d = (g[arm] - g["cyclic"]).dropna().groupby(level="dataset").mean().values   # paired by data set and seed
         lo, hi = boot_ci(d, rng)
         L.append("Gap in mean y (true minus false), %s minus cyclic: %+.4f (%+.4f to %+.4f), larger on %d of %d data sets." % (
             arm, d.mean(), lo, hi, (d > 0).sum(), len(d)))

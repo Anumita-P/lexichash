@@ -1,0 +1,7 @@
+# evaluation/mask_permutations_complexity.py NCTC1080 NCTC92 NCTC3046 (seed 1, 500 masks, no rc)
+NCTC1080 cyclic  run>=6 0.077  mean run 3.71  distinct 2-mers 13.28  A/T/G/C 0.300 0.291 0.197 0.212  true-pair mean y: low-complexity 6.82 (0.140 of values), other 6.90
+NCTC1080 perm24  run>=6 0.073  mean run 3.69  distinct 2-mers 13.31  A/T/G/C 0.291 0.295 0.202 0.211  true-pair mean y: low-complexity 6.75 (0.134 of values), other 6.91
+NCTC92 cyclic  run>=6 0.049  mean run 3.43  distinct 2-mers 13.52  A/T/G/C 0.255 0.241 0.245 0.259  true-pair mean y: low-complexity 6.87 (0.090 of values), other 6.95
+NCTC92 perm24  run>=6 0.046  mean run 3.43  distinct 2-mers 13.53  A/T/G/C 0.248 0.243 0.250 0.259  true-pair mean y: low-complexity 6.80 (0.085 of values), other 6.96
+NCTC3046 cyclic  run>=6 0.049  mean run 3.43  distinct 2-mers 13.54  A/T/G/C 0.251 0.245 0.250 0.255  true-pair mean y: low-complexity 7.03 (0.091 of values), other 7.18
+NCTC3046 perm24  run>=6 0.045  mean run 3.42  distinct 2-mers 13.55  A/T/G/C 0.243 0.247 0.255 0.256  true-pair mean y: low-complexity 6.97 (0.085 of values), other 7.21

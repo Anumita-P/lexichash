@@ -149,3 +149,7 @@ repeats the comparison with Python sketches for scale 64 on 8 data sets (`k64_ch
 ## Simulated reads with both strands (batch 23)
 `summarize_sim_rc.py` (unchanged) summarised the PBSIM3 runs of `hpc/submit_simulate.sh`: `results/sim_rc/sim_rc_summary.md` (tables), `sim_rc_summary_long.csv`, and the per-data-set summaries and truth summaries in `results/sim_rc/per_set/`. Four genomes x 3 simulation seeds are in; *P. falciparum* was killed at the 4-hour limit and was resubmitted with 12 hours.
 
+
+## Mask base orders: 4 cyclic against all 24 (batch 25)
+`mask_permutations.py run` compares the current masks (one of 4 cyclic base orders per position) with masks that use any of the 24 orders (C++ mask files with 4 digits per position, see `load_masks` in `mycode/lexic_hash.cpp`), and a padding-only arm (the cyclic orders written as permutations, so only the end-of-read padding changes). 41 NCTC sets; seeds 1-3 (padding arm seed 1). `summary` writes `results/mask_permutations/mask_permutations_summary.md`; `mask_permutations_complexity.py` checks the low-complexity share of the chosen substrings.
+Result: no AUPRC difference (mean of top 100, alpha 5 pool: 24 orders minus cyclic -0.0005, 95 % interval -0.0024 to +0.0014; max y -0.0034); the padding fix changes nothing (0.0000). Keep the cyclic masks.
