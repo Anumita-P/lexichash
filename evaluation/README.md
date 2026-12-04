@@ -120,3 +120,32 @@ allowed) is chosen in all 41 rounds, so the choice does not depend on the data s
 * `summarize_sim_rc.py` tabulates the cluster runs (`hpc/submit_simulate.sh`): mean AUPRC per pool, data type, rc setting and scorer, and the paired
   effect of the rc settings.
 * `results/sim_rc_selftest/`: one run on a random 1.5 Mb genome, only to show that the pipeline works (not a result: random sequence has no repeats).
+
+## Learned pair scorer and secondary metrics (batch 20)
+`pair_classifier.py` asks whether a model trained on the match lengths of a read pair beats the best fixed score (mean of the top 100 match lengths).
+`features` runs the C++ program on every data set (500 masks, alpha 5, no reverse complements, mask seed 1) and writes one row per candidate pair
+(`*.csv.gz`, about 7 MB for the 41 data sets, not kept in the repository); `loo` trains on 40 data sets and scores the 41st, for logistic regression,
+gradient boosting and a small neural network (MLP), each with and without the read lengths, and writes the table `loo.md` and `loo_long.csv`
+(`results/pair_classifier/`). `lh_eval.py` now has `load_theta`, `theta_array` and `secondary_metrics` (Spearman and Pearson of score against
+ground-truth theta on the true pairs that were scored, and a tie-aware top-k overlap); `tests/test_secondary_metrics.py` checks them.
+Each run takes about 25 minutes (features) plus 25 minutes (leave-one-out) on two cores.
+
+## Real HiFi and Nanopore reads (batch 21)
+`prepare_long_reads.py` turns real reads of a genome that has a reference (PacBio HiFi BAM/FASTQ, Nanopore FASTA/FASTQ) into evaluation sets in the layout of
+the NCTC ones: `NAME_reads.fasta` and a 0-based `NAME.txt` truth (`i j a strand`), so `pair_classifier.py features` and `lh_eval.py` read them unchanged.
+Reads are mapped with minimap2 (`mappy`); a read is kept only if it maps uniquely (MAPQ >= 20, one hit covering >= 80 % of the read, no second hit covering
+>= 20 %). Windows of the largest contig are cut out (`--n-windows`, `--n-reads`) and thinned to `--depth` coverage, so each window has about 1000 reads that
+overlap each other like the NCTC sets. Truth = reference intervals overlapping with theta >= 0.2 (same logic as `simulate_reads.py`); the `_fwd` files are the
+single-strand control. `tests/test_prepare_long_reads.py` simulates noisy reads with known positions and checks the truth (Jaccard 0.998 against the
+position-based truth) and BAM against FASTA input.
+
+## Equal-budget multi-scale test (batch 22)
+`multiscale_equal_budget.py` spends the same 500 masks on one scale or on several (maximum match lengths 16 to 32) and compares them on the 41 NCTC data
+sets (3 mask seeds). The C++ program is run once per data set and seed; a sketch of scale K is the first K bases of the scale-32 sketch (checked), so every
+configuration is computed exactly from one y matrix by capping each group of masks at its K. `run` writes `runs/NAME.csv`, `summary` writes the tables
+(`results/multiscale_equal_budget/equal_budget_summary.md`, with paired differences and bootstrap intervals over data sets). `multiscale_k64_check.py`
+repeats the comparison with Python sketches for scale 64 on 8 data sets (`k64_check_summary.md`). `tests/test_multiscale_equal_budget.py` checks the arithmetic.
+
+## Simulated reads with both strands (batch 23)
+`summarize_sim_rc.py` (unchanged) summarised the PBSIM3 runs of `hpc/submit_simulate.sh`: `results/sim_rc/sim_rc_summary.md` (tables), `sim_rc_summary_long.csv`, and the per-data-set summaries and truth summaries in `results/sim_rc/per_set/`. Four genomes x 3 simulation seeds are in; *P. falciparum* was killed at the 4-hour limit and was resubmitted with 12 hours.
+

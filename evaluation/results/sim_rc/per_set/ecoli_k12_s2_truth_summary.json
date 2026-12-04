@@ -1,0 +1,13 @@
+{
+ "genome": "ecoli_k12.fna",
+ "seed": 2,
+ "method": "errhmm",
+ "depth": 3.0,
+ "n_reads": 1121,
+ "mean_read_length": 12421.953612845673,
+ "frac_reads_on_minus_strand": 0.49955396966993754,
+ "theta": 0.2,
+ "n_true_pairs": 2217,
+ "n_true_pairs_opposite_strand": 1089,
+ "frac_true_pairs_opposite_strand": 0.4912043301759134
+}

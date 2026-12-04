@@ -121,3 +121,69 @@ def evaluate(scores, true_pairs, n_seq):
     for (i, j), v in scores.items():
         s[pair_index(i, j, n_seq)] = v
     return evaluate_arrays(s, true_pair_labels(true_pairs, n_seq))
+
+
+# ----------------------------------------------------------------------------- secondary metrics
+# The first report (May 2025) judged scores by (a) the Spearman and Pearson correlation between predicted score and
+# ground-truth score and (b) the share of the k best predicted pairs that are among the k best ground-truth pairs.
+# They are kept as SECONDARY metrics next to AUROC / AUPRC, with the two weaknesses fixed that the old scripts had:
+#   * ties: the old top-k count depended on the order of lines in the file; here ties are broken at random and the result is
+#     averaged over `n_perm` random orders;
+#   * the correlation can only be computed where a ground-truth score exists, i.e. on the true pairs that a method scored
+#     (score > 0). The number of pairs used is returned, because it differs between methods.
+def load_theta(gt_path, seq_lens):
+    """dict {(i, j): theta} (i < j, 0-based) with theta = a / (l_i + l_j - a) of the longest alignment of each pair."""
+    best = {}
+    with open(gt_path) as fh:
+        for line in fh:
+            p = line.split()
+            if len(p) < 3:
+                continue
+            i, j, a = int(p[0]), int(p[1]), float(p[2])
+            if i == j:
+                continue
+            key = (i, j) if i < j else (j, i)
+            if a > best.get(key, 0.0):
+                best[key] = a
+    out = {}
+    for (i, j), a in best.items():
+        denom = seq_lens[i] + seq_lens[j] - a
+        if denom > 0:
+            out[(i, j)] = a / denom
+    return out
+
+
+def theta_array(theta, n_seq):
+    """float array over all pairs (np.triu_indices order); 0 where the pair has no ground-truth alignment."""
+    t = np.zeros(n_seq * (n_seq - 1) // 2)
+    for (i, j), v in theta.items():
+        t[pair_index(i, j, n_seq)] = v
+    return t
+
+
+def secondary_metrics(s, theta_arr, true_label, k=1000, n_perm=10, seed=0):
+    """Spearman / Pearson of score against ground-truth theta on the TRUE pairs with score > 0, and the tie-aware top-k overlap.
+
+    s: scores over all pairs (0 = not scored); theta_arr: from theta_array; true_label: from true_pair_labels.
+    top-k overlap = mean over n_perm random tie-breaks of |top-k predicted  intersect  top-k ground truth| / k, where the
+    ground truth top-k is by theta (its own ties broken the same random way)."""
+    from scipy.stats import spearmanr, pearsonr
+    s = np.asarray(s, dtype=np.float64)
+    use = (s > 0) & (true_label == 1)
+    out = {"n_corr_pairs": int(use.sum())}
+    if use.sum() >= 3 and np.ptp(s[use]) > 0 and np.ptp(theta_arr[use]) > 0:
+        out["spearman"] = float(spearmanr(s[use], theta_arr[use])[0])
+        out["pearson"] = float(pearsonr(s[use], theta_arr[use])[0])
+    else:
+        out["spearman"] = out["pearson"] = float("nan")
+    rng = np.random.RandomState(seed)
+    m = len(s)
+    kk = min(k, int((theta_arr > 0).sum()))
+    ov = []
+    for _ in range(n_perm):
+        noise = rng.random_sample(m) * 1e-9          # random tie-break: keys are (value, noise)
+        pred = np.lexsort((noise, -s))[:kk]
+        gt = np.lexsort((rng.random_sample(m), -theta_arr))[:kk]
+        ov.append(len(np.intersect1d(pred, gt)) / max(kk, 1))
+    out["topk_overlap"] = float(np.mean(ov)) if kk else float("nan")
+    return out
