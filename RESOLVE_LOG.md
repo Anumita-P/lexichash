@@ -560,3 +560,21 @@ Open: the three *P. falciparum* simulations (jobs 2718750-2718752, 12-hour limit
 
 ## Batch 24 - merge of batches 20 to 23 into `main` (4 Dec 2026)
 `log-alpha-check` had already been merged on GitHub (PR #9). Merged locally and pushed: `log-alpha-check`, then `sim-rc-results`, which contains `classifier` (Batch 20), `real-reads` (Batch 21), `multiscale-equal-budget` (Batch 22) and `sim-rc-results` (Batch 23), then `origin/main`. No conflicts. All 14 test scripts pass (the two that need the C++ program were run with the prebuilt binary). Branches are left in place on GitHub.
+
+## Batch 26 - simulated reads with both strands: P. falciparum (branch `sim-rc-pfalciparum`, from `main`)
+Why: the batch 23 simulations covered 4 bacteria; P. falciparum 3D7 (23.3 Mb, AT-rich) was killed twice at the queue walltime at depth 3 (4 h, then 12 h). Rerun on Aqua at depth 1 (`bash hpc/submit_simulate.sh --depth 1 --walltime 12:00:00`, jobs 2718916-2718918), all 3 finished; archive `lh_results_20261205_1846.tar.gz`. The 12 bacterial result files in the archive are byte-identical to batch 23.
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/compare_sim_genomes.py` | L1-L77 | NEW FILE | Compares genome groups from the per-seed result files: AUPRC (maxy, exp-decay 0.1/top 100, mean of top 100) for mixed strands with strand-aware rc, per pool, and the share of true pairs that reach each pool (recall_scored). |
+| `evaluation/results/sim_rc_pfalciparum/` | `per_set/` (15 files), `sim_rc_pfalciparum_summary.md`, `sim_rc_pfalciparum_summary_long.csv`, `genomes_compared.md` | NEW | P. falciparum results (`summarize_sim_rc.py`) and the comparison with the bacteria. |
+| `evaluation/results/sim_rc/per_set/` | 24 files `*_s[123]_mixed.csv`, `*_s[123]_fwd.csv` | ADD | Per-seed result files of the 12 bacterial sets (batch 23 kept only the summaries); needed by `compare_sim_genomes.py`. |
+| `evaluation/README.md` | L151-L154 | ADD | New section. |
+Data: 3 simulations, 1,889-1,907 reads (mean length about 12.3 kb), 1,150-1,207 true pairs (theta >= 0.2), 51.3 % of them on opposite strands. Depth 1, so about 0.6 true pairs per read (bacteria at depth 3: about 1,100 reads and more true pairs per read); genome and depth are confounded.
+Result 1, reverse complements (mixed strands, strand-aware minus no rc, 3 of 3 sets each): alpha 5 pool exp-decay +0.196, mean of top 100 +0.213, max y +0.041; all pairs +0.375, +0.435, +0.048. Strand-aware results on the mixed and the single-strand copy agree exactly on all pairs and within 0.0003 in the alpha 5 pool (same true pairs in the pool; differences at the pool cut-off).
+Result 2, genomes (mixed strands, strand-aware; mean over sets and mask seeds, range in brackets):
+| | alpha 5 pool: max y | exp-decay | mean of top 100 | all pairs: max y | exp-decay | mean of top 100 |
+|---|---|---|---|---|---|---|
+| 4 bacteria (12 sets) | 0.600 | 0.744 | 0.770 | 0.609 | 0.798 | 0.762 |
+| P. falciparum (3 sets) | 0.072 (0.036-0.112) | 0.400 (0.334-0.474) | 0.419 (0.349-0.491) | 0.082 (0.047-0.120) | 0.634 (0.603-0.676) | 0.660 (0.631-0.694) |
+The original score nearly fails on P. falciparum (0.08), while exp-decay and mean of top 100 reach 0.63-0.66 on all pairs: about 8 times the original. The alpha 5 pool holds only 46.4 % of true pairs (bacteria 86.3 %), so it caps the pipeline: 0.42 against 0.66 when all pairs are scored.
+Reading: (1) strand-aware scoring is needed on this genome too; (2) the new scores matter most where the original one fails; (3) for AT-rich or repetitive genomes the candidate pool (5 per read) is the bottleneck, a point for Limitations. Depth 1 against 3 is a confound; a depth-1 bacterial run would separate it (not done).

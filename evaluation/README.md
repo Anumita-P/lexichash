@@ -149,3 +149,6 @@ repeats the comparison with Python sketches for scale 64 on 8 data sets (`k64_ch
 ## Simulated reads with both strands (batch 23)
 `summarize_sim_rc.py` (unchanged) summarised the PBSIM3 runs of `hpc/submit_simulate.sh`: `results/sim_rc/sim_rc_summary.md` (tables), `sim_rc_summary_long.csv`, and the per-data-set summaries and truth summaries in `results/sim_rc/per_set/`. Four genomes x 3 simulation seeds are in; *P. falciparum* was killed at the 4-hour limit and was resubmitted with 12 hours.
 
+
+## Simulated reads: P. falciparum (batch 26)
+Same test as batch 23 on the P. falciparum 3D7 genome (23.3 Mb, AT-rich), at depth 1 instead of 3 (depth 3 did not finish in the 12 h queue limit): 3 simulations x 3 mask seeds. Results in `results/sim_rc_pfalciparum/` (`summarize_sim_rc.py`); `compare_sim_genomes.py` compares it with the 4 bacteria of batch 23 (`genomes_compared.md`), including the share of true pairs that reach the alpha 5 pool.

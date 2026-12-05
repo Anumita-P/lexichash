@@ -1,0 +1,13 @@
+{
+ "genome": "pfalciparum_3d7.fna",
+ "seed": 1,
+ "method": "errhmm",
+ "depth": 1.0,
+ "n_reads": 1889,
+ "mean_read_length": 12332.20751720487,
+ "frac_reads_on_minus_strand": 0.49867654843832715,
+ "theta": 0.2,
+ "n_true_pairs": 1150,
+ "n_true_pairs_opposite_strand": 596,
+ "frac_true_pairs_opposite_strand": 0.5182608695652174
+}
