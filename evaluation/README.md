@@ -149,3 +149,6 @@ repeats the comparison with Python sketches for scale 64 on 8 data sets (`k64_ch
 ## Simulated reads with both strands (batch 23)
 `summarize_sim_rc.py` (unchanged) summarised the PBSIM3 runs of `hpc/submit_simulate.sh`: `results/sim_rc/sim_rc_summary.md` (tables), `sim_rc_summary_long.csv`, and the per-data-set summaries and truth summaries in `results/sim_rc/per_set/`. Four genomes x 3 simulation seeds are in; *P. falciparum* was killed at the 4-hour limit and was resubmitted with 12 hours.
 
+
+## Mask-count sweep (batch 27)
+`mask_count_sweep.py run` sketches each NCTC set once with 1000 cyclic masks (seeds 1-3) and scores the nested first 100, 250, 500, 750 and 1000 masks (all pairs with max y >= 14); `timing` runs the C++ program with each count on 4 sets (wall time, memory, alpha 5 pool); `summary` writes `results/mask_count_sweep/mask_count_summary.md`, including the gain split by GC content and by baseline AUPRC.

@@ -560,3 +560,23 @@ Open: the three *P. falciparum* simulations (jobs 2718750-2718752, 12-hour limit
 
 ## Batch 24 - merge of batches 20 to 23 into `main` (4 Dec 2026)
 `log-alpha-check` had already been merged on GitHub (PR #9). Merged locally and pushed: `log-alpha-check`, then `sim-rc-results`, which contains `classifier` (Batch 20), `real-reads` (Batch 21), `multiscale-equal-budget` (Batch 22) and `sim-rc-results` (Batch 23), then `origin/main`. No conflicts. All 14 test scripts pass (the two that need the C++ program were run with the prebuilt binary). Branches are left in place on GitHub.
+
+## Batch 27 - mask-count sweep, 100 to 1000 nested masks (branch `mask-count-sweep`, from `main`)
+Why: the original paper's experiments use 100 masks, the code default is 500. Does the gain of the new scores hold at fewer masks, and where does adding masks stop helping?
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/mask_count_sweep.py` | L1-L270 | NEW FILE | `run`: one C++ run per set and seed with 1000 cyclic masks (numpy RandomState(seed); its first 500 rows are batch 25's cyclic masks); scores the first 100, 250, 500, 750, 1000 masks (nested) on all pairs with max y >= 14 over those masks; scorers maxy, expdecay and mean100 (fixed top 100) and expdecay_top20 / mean_top20 (top 20 % of the masks, so 100 masks are not averaged over every mask). `timing`: C++ runs with the first n masks (alpha 5, 2 CPUs, seed 1) on 4 sets, wall time, peak memory, alpha 5 pool AUPRC (C++ needs its output folder created: L145). `summary`: means, paired differences, seed spread, split by GC content and by AUPRC at 500 masks. |
+| `evaluation/results/mask_count_sweep/` | `runs/` (41 files), `per_dataset.csv`, `gc_content.csv`, `timing.csv`, `mask_count_summary.md` | NEW | Results below. |
+| `evaluation/README.md` | L151-L154 | ADD | New section. |
+Runs: 41 NCTC sets x seeds 1-3 (123 runs of about 55 s), then 4 sets (NCTC1080, NCTC92, NCTC3046, NCTC74) x 5 counts for timing. Check: the 500-mask point reproduces batch 25's cyclic arm exactly (all pairs: 0.7991, 0.9386, 0.9527; NCTC1080 16,780 pairs kept).
+Result (mean AUPRC, all pairs with max y >= 14; 100 / 250 / 500 / 750 / 1000 masks):
+- max y (original): 0.704 / 0.783 / 0.799 / 0.798 / 0.795. Best at 500; 1000 minus 500 -0.0037 (-0.0076 to +0.0000).
+- exp-decay: 0.816 / 0.917 / 0.939 / 0.941 / 0.940. Flat after 500 (1000 minus 500 +0.0014, -0.0003 to +0.0033).
+- mean of top 100: 0.782 / 0.912 / 0.953 / 0.961 / 0.965. Still rising (1000 minus 500 +0.0125, +0.0103 to +0.0148, all 41 sets); top 20 % version 0.820 / 0.925 / 0.953 / 0.959 / 0.962 (+0.0091 from 500 to 1000).
+- At 100 masks, the paper's setting: exp-decay minus max y +0.112 (0.816 against 0.704), mean of top 20 % minus max y +0.116. The new scores beat the original at every count.
+- 100 to 500 masks: +0.095 (max y), +0.123 (exp-decay), +0.171 (mean of top 100), better on 41 of 41 sets each.
+- Seed-to-seed standard deviation of AUPRC per set falls with more masks: mean of top 100 0.0092 (100) to 0.0021 (500) to 0.0012 (1000); max y 0.0134 to 0.0090 to 0.0068.
+- Groups (mean of top 100): gain from 100 to 500 masks is larger for sets with higher GC (+0.200 against +0.142; Spearman 0.47, p 0.002) and for sets with lower AUPRC at 500 (+0.204 against +0.136; Spearman -0.73, p 6e-8). GC and AUPRC at 500 are not correlated (Spearman -0.14, p 0.39). GC of the reads ranges 0.331-0.565.
+- Cost (C++, 2 CPUs, about 1,000 reads): wall time 5.1 / 12.3 / 24.0 / 36.6 / 48.9 s, linear in the mask count; peak memory 28 / 32 / 42 / 52 / 62 MB. Alpha 5 pool: true pairs in the pool 84.4 % / 93.8 % / 96.9 % / 97.6 % / 97.9 %; AUPRC mean of top 100 0.788 / 0.914 / 0.952 / 0.960 / 0.963 (4 sets).
+Reading: 500 masks is a reasonable default. The original score and exp-decay stop improving at 500; mean of top 100 gains about +0.01 more at 1000 for twice the run time. The improvement of the new scores over the original holds at the paper's 100 masks (+0.11). Sets that are harder at 500 masks gain most from more masks.
+Limits: nested masks from one 1000-mask draw per seed; CLR reads of about 1,000 reads per set; timing on 4 sets, one machine (2 CPUs); the alpha 5 pool depends on the count and was measured only in the timing runs.

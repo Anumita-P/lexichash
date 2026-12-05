@@ -140,6 +140,7 @@ def cmd_timing(a):
                 mf = os.path.join(wd, "m.txt")
                 write_masks(mf, 1, c)
                 o = os.path.join(wd, "o")
+                os.makedirs(o)  # the C++ program does not create its output folder
                 cmd = [os.path.abspath(a.cpp_bin), "--out", o, "--fasta", fa, "--n_hash", str(c), "--alpha", "5", "--n_cpu",
                        str(a.n_cpu), "--max_k", str(K), "--min_k", str(PREFILTER), "--mask_file", mf, "--no_rc"]
                 res = subprocess.run([sys.executable, "-c", TIMER] + cmd, capture_output=True, text=True)
@@ -191,7 +192,7 @@ def cmd_summary(a):
     for s in scorers:
         x = per[per.scorer == s].groupby("n_masks").auprc.mean()
         L.append("| %s | " % s + " | ".join("%.4f" % x[c] for c in COUNTS) + " |")
-    L += ["", "## Paired differences (95 % bootstrap interval over data sets; better on n of %d)" % runs.dataset.nunique(), "",
+    L += ["", "## Paired differences (95 %% bootstrap interval over data sets; better on n of %d)" % runs.dataset.nunique(), "",
           "| Scorer | Comparison | Mean | 95 % interval | Better on |", "|---|---|---|---|---|"]
     piv = per.pivot_table(index=["dataset", "scorer"], columns="n_masks", values="auprc")
     for s in scorers:
