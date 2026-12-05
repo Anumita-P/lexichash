@@ -631,7 +631,7 @@ Why: every earlier result used NCTC CLR reads or simulations. Data (downloaded a
 | `evaluation/scorer_across_data.py` | L1-L47 | NEW FILE | Mean AUPRC of 7 scorers on NCTC (no rc), HiFi, Nanopore, simulated bacteria and P. falciparum (mixed strands, strand-aware), both pools. |
 | `evaluation/saturation_check.py` | L1-L76 | NEW FILE | Share of pairs whose max y reaches 32, masks with y = 32, mean of the 100 largest y; for true, weak-overlap (0 < theta < 0.2) and no-overlap pairs. |
 | `evaluation/results/real_reads/` | `hifi/`, `ont/` (per-seed CSVs, summaries, truth summaries, read tables), `real_hifi_summary.md`, `real_ont_summary.md` (+ `_long.csv`), `read_types_compared.md`, `scorers_across_data.md`, `saturation_check.md` | NEW | Results below. |
-| `evaluation/README.md` | L158-L161 | ADD | New section. |
+| `evaluation/README.md` | L163-L164 | ADD | New section. |
 Runs: 12 `scorer_ablation.py` runs (6 sets x as sequenced / forward copy), C++ built from `main` after batch 28, about 9 min each.
 Result 1, reverse complements (as sequenced, strand-aware minus no rc, 3 of 3 sets each): all pairs: HiFi exp-decay +0.282, mean of top 100 +0.283; Nanopore +0.427, +0.445. Alpha 5 pool: HiFi +0.103, Nanopore +0.113. Strand-aware results on the two copies agree exactly on all pairs and within 0.0014 (HiFi) and 0.0002 (Nanopore) in the alpha 5 pool.
 Result 2, scores (as sequenced, strand-aware, all pairs; mean AUPRC): HiFi max y 0.469, exp-decay 0.1/top 100 0.790, mean of top 100 0.791, exp-decay 0.02/all masks 0.992, count of y >= 14 0.992; Nanopore 0.670, 0.912, 0.941, 0.935, 0.946.
