@@ -156,3 +156,6 @@ Result: no AUPRC difference (mean of top 100, alpha 5 pool: 24 orders minus cycl
 
 ## Simulated reads: P. falciparum (batch 26)
 Same test as batch 23 on the P. falciparum 3D7 genome (23.3 Mb, AT-rich), at depth 1 instead of 3 (depth 3 did not finish in the 12 h queue limit): 3 simulations x 3 mask seeds. Results in `results/sim_rc_pfalciparum/` (`summarize_sim_rc.py`); `compare_sim_genomes.py` compares it with the 4 bacteria of batch 23 (`genomes_compared.md`), including the share of true pairs that reach the alpha 5 pool.
+
+## Mask-count sweep (batch 27)
+`mask_count_sweep.py run` sketches each NCTC set once with 1000 cyclic masks (seeds 1-3) and scores the nested first 100, 250, 500, 750 and 1000 masks (all pairs with max y >= 14); `timing` runs the C++ program with each count on 4 sets (wall time, memory, alpha 5 pool); `summary` writes `results/mask_count_sweep/mask_count_summary.md`, including the gain split by GC content and by baseline AUPRC.
