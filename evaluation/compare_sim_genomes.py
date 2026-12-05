@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare simulated-read results between genome groups (e.g. the 4 bacteria at depth 3 and P. falciparum at depth 1).
+"""Compare read-set groups (simulated genomes, real HiFi or Nanopore sets) from their per-seed result files.
 
 Reads the per-seed result files TAG_mixed.csv / TAG_fwd.csv (scorer_ablation.py output, one row per mask seed, pool, rc setting,
 scorer) from one or more folders. For each group: mean, min and max AUPRC over sets and mask seeds of maxy, expdecay
@@ -21,7 +21,7 @@ KEEP = [("maxy", None), ("expdecay", "decay=0.1,top_k=100"), ("meantop", "top_k=
 def load(folder, include):
     rows = []
     for kind in ("mixed", "fwd"):
-        for f in sorted(glob.glob(os.path.join(folder, "*_s[0-9]*_%s.csv" % kind))):
+        for f in sorted(glob.glob(os.path.join(folder, "*_%s.csv" % kind))):
             tag = os.path.basename(f)[:-len("_%s.csv" % kind)]
             if include and not any(tag.startswith(p) for p in include):
                 continue
@@ -47,7 +47,7 @@ def main():
         d["group"] = name
         parts.append(d)
     d = pd.concat(parts, ignore_index=True)
-    L = ["# Simulated reads: genome groups compared", ""]
+    L = ["# Read-set groups compared", ""]
     for name, _ in a.group:
         g = d[d.group == name]
         L.append("- %s: %d sets (%s), %d mask seeds per set" % (name, g.tag.nunique(), ", ".join(sorted(g.tag.unique())), g.seed.nunique()))

@@ -1,0 +1,33 @@
+{
+ "set": "ecoli_hifi_w1",
+ "n_reads": 988,
+ "mean_read_length": 9247.19028340081,
+ "mean_span": 9246.334008097167,
+ "frac_reads_minus_strand": 0.48785425101214575,
+ "theta": 0.2,
+ "n_true_pairs": 6398,
+ "mean_true_partners_per_read": 12.951417004048583,
+ "reads_with_no_true_partner": 1,
+ "frac_true_pairs_opposite_strand": 0.4878086902156924,
+ "reads_file": "m64004_210929_143746.bc2008.bam",
+ "reference": "GCF_000005845.2_ASM584v2_genomic.fna.gz",
+ "read_type": "hifi",
+ "preset": "map-hifi",
+ "contig": "NC_000913.3",
+ "window_start": 320874,
+ "window_width": 905469,
+ "available_reads_in_window": 2800,
+ "available_depth": 28.13,
+ "keep_probability": 0.3555,
+ "target_depth": 10.0,
+ "seed": 1,
+ "min_mapq": 20,
+ "min_qcov": 0.8,
+ "input_reads_mapped": 14604,
+ "drop_reasons": {
+  "ok": 14538,
+  "multi_hit": 63,
+  "low_query_coverage": 2,
+  "unmapped": 1
+ }
+}
