@@ -761,3 +761,9 @@ Result in one line: the gap is mostly anchor agreement (62-97 % per seed); it co
 - `evaluation/results/batch37/README.md`, mechanism 4: follow-up paragraph added; "generic" sentence changed. Why: 109 of 119 cases are an
   indel inside a two-base run at the anchor's start, so the error model's position map labels an equivalent alignment as a different anchor.
   The gap ratio is unchanged; only its attribution moves from "shifted" to anchor agreement. Not recomputed on the main grid (flagged).
+
+### LaTeX draft of the manuscript (8 Dec 2026)
+- New folder `manuscript/`: `main.tex` (about 330 lines), `references.bib` (18 entries), `figures/` (copies of the two draft figures),
+  `README.md`, `.gitignore`, and the built `main.pdf` (12 pages). Why: overnight instruction to draft the full LaTeX manuscript once
+  the other tasks were done. Text and numbers copied from the manuscript doc (revision 32); additions listed in `manuscript/README.md`.
+  Open items are red `[FLAG]` marks in the PDF. DOIs checked against Crossref; data-set citations not yet checked (flagged).
