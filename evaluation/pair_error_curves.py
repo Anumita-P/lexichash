@@ -39,9 +39,10 @@ def small_scorers(y):
     """y (m, H) uint8 -> dict of five score arrays."""
     ys = np.sort(y, axis=1)[:, ::-1].astype(np.float32)
     H = ys.shape[1]
-    w100 = (0.9 ** np.arange(100)).astype(np.float32)
+    k = min(100, H)
+    w100 = (0.9 ** np.arange(k)).astype(np.float32)
     wall = (0.98 ** np.arange(H)).astype(np.float32)
-    return {"maxy": ys[:, 0], "expdecay(0.1,top100)": ys[:, :100] @ w100, "mean(top100)": ys[:, :100].mean(axis=1),
+    return {"maxy": ys[:, 0], "expdecay(0.1,top100)": ys[:, :k] @ w100, "mean(top100)": ys[:, :k].mean(axis=1),
             "expdecay(0.02,all)": ys @ wall, "count(y>=14)": (y >= 14).sum(axis=1).astype(np.float32)}
 
 
@@ -151,9 +152,11 @@ def cmd_summary(a):
     for e in (0.05, 0.10, 0.15):
         for name in ("expdecay(0.1,top100)", "maxy"):
             d = det[(det.scorer == name) & (det.error.round(4) == e)]
-            a0 = d[d.sub_share == 0.0].set_index("seed").tpr_fpr0_0001
-            a1 = d[d.sub_share == 1.0].set_index("seed").tpr_fpr0_0001
+            a0 = d[d.sub_share == 0.0].set_index("seed")["tpr_fpr0.0001"]
+            a1 = d[d.sub_share == 1.0].set_index("seed")["tpr_fpr0.0001"]
             diff = (a0 - a1).dropna()
+            if diff.empty:
+                continue
             L.append("| %d%% | %s | %.3f | %.3f | %+.3f | %+.3f to %+.3f |" % (round(100 * e), name, a0.mean(), a1.mean(), diff.mean(), diff.min(), diff.max()))
             if name == "expdecay(0.1,top100)" and diff.mean() <= -0.05:
                 gate_hits += 1

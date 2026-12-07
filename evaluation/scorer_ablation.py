@@ -193,8 +193,33 @@ def load_gt_top_idx(path, n, k):
     return {E.pair_index(i, j, n) for (i, j), _ in top}
 
 
+def operating_points(full, y):
+    """Precision at 80% recall and recall at 90% precision (the way the MHAP and LexicHash papers report them).
+
+    Cut-offs are taken only between blocks of tied scores, so ties cannot flatter a scorer. Pairs with score 0 are never
+    ranked, so recall cannot exceed the share of true pairs that were scored; if 80% recall is not reached the precision is 0.
+    """
+    s = np.asarray(full, dtype=np.float64)
+    n_true = int(y.sum())
+    nz = np.flatnonzero(s > 0)
+    if n_true == 0 or len(nz) == 0:
+        return 0.0, 0.0
+    order = nz[np.argsort(-s[nz], kind="stable")]
+    sv, yv = s[order], y[order].astype(np.int64)
+    tp = np.cumsum(yv)
+    end = np.flatnonzero(np.r_[sv[1:] != sv[:-1], True])  # last row of every tie block
+    tp_e, n_e = tp[end], end + 1
+    prec, rec = tp_e / n_e, tp_e / n_true
+    ok = np.flatnonzero(rec >= 0.8)
+    p80 = float(prec[ok[0]]) if len(ok) else 0.0
+    ok = np.flatnonzero(prec >= 0.9)
+    r90 = float(rec[ok].max()) if len(ok) else 0.0
+    return p80, r90
+
+
 def evaluate_scores(full, y_true, gt_top, k=1000):
     m = E.evaluate_arrays(full, y_true)
+    m["p_at_r80"], m["r_at_p90"] = operating_points(full, y_true)
     top_pred = set(E.top_indices(full, k).tolist())
     m["top1000_overlap"] = 100.0 * len(top_pred & gt_top) / k
     return m
@@ -215,12 +240,17 @@ def main():
                     help="alphas used in the reverse-complement runs (default: same as --alphas)")
     ap.add_argument("--out", required=True, help="output prefix (writes <out>.csv and <out>_summary.csv)")
     ap.add_argument("--theta", type=float, default=E.THETA)
+    ap.add_argument("--truth-fasta", default=None,
+                    help="FASTA whose read lengths define the true pairs (theta = a / (l_i + l_j - a)); use the ORIGINAL reads when --fasta "
+                         "holds reduced reads (homopolymer-compressed), because the truth is a property of the original reads")
     ap.add_argument("--no-all-pairs", action="store_true", help="skip the all-pairs pool (faster)")
     args = ap.parse_args()
     binary = os.path.abspath(args.cpp_bin)
 
-    lens = E.read_lengths(args.fasta)
+    lens = E.read_lengths(args.truth_fasta or args.fasta)
     n = len(lens)
+    if args.truth_fasta:
+        assert len(E.read_lengths(args.fasta)) == n, "--truth-fasta and --fasta must hold the same reads in the same order"
     true_pairs = E.load_true_pairs(args.gt, lens, args.theta)
     y_true = E.true_pair_labels(true_pairs, n)
     gt_top = load_gt_top_idx(args.gt, n, 1000)
@@ -264,7 +294,7 @@ def main():
 
     df = save()
     keys = ["pool", "setting", "scorer", "params"]
-    metrics = ["auroc", "auprc", "precision_at_n_true", "recall_scored", "top1000_overlap"]
+    metrics = ["auroc", "auprc", "precision_at_n_true", "recall_scored", "top1000_overlap", "p_at_r80", "r_at_p90"]
     agg = df.groupby(keys)[metrics].agg(["mean", "std"])
     agg.columns = ["%s_%s" % c for c in agg.columns]
     agg = agg.reset_index()
