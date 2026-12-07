@@ -34,7 +34,7 @@ for f in "$SDIR"/*_reads.fasta; do
   if [ "$FORCE" != 1 ] && [ -s "$RESULTS_DIR/$OUTD/${name}_mixed_summary.csv" ] && [ -s "$RESULTS_DIR/$OUTD/${name}_fwd_summary.csv" ]; then
     skipped=$((skipped+1)); continue
   fi
-  "$HERE/submit.sh" job_real.sh "real_$name" "$CPUS" "$WALL" --mem "$MEM_NCTC" \
+  "$HERE/submit.sh" job_real.sh "rl_${name#ecoli_}" "$CPUS" "$WALL" --mem "$MEM_NCTC" \
     SETS_DIR="$SDIR" NAME="$name" SEEDS="$SEEDS" ALPHAS="$ALPHAS" N_HASH="$N_HASH" REAL_OUT="$OUTD" FORCE="$FORCE"
   n=$((n+1))
 done

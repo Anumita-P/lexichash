@@ -686,3 +686,11 @@ Why: after copying `real_reads_out` between the laptop and Aqua, `ecoli_ont_h_w1
 | `evaluation/rebuild_reads.py` | L1-L67 | NEW FILE | Rebuilds `<set>_reads.fasta` from `<set>_fwd_reads.fasta` and the strand column of `<set>_reads.tsv` (minus-strand reads reverse-complemented back); writes `<set>_reads.rebuilt.fasta`; exits 1 unless the rebuilt file starts with the exact bytes of the damaged file. |
 | `tests/test_rebuild_reads.py` | L1-L32 | NEW FILE | Truncated file, non-prefix file, no old file. ALL PASS. |
 Note: the file on the laptop was overwritten by an rsync in the wrong direction (Aqua to laptop), so the original is gone; the rebuilt file is checked against the surviving 6.26 MB.
+
+## Batch 31, addendum 2 - unique job names for real-read jobs (7 Dec 2026)
+Why: PBS keeps only the first 15 characters of a job name (`hpc/submit.sh` L22), so every real-read job was named `b31_r_ecoli_hif`, `b31_r_ecoli_ont` or `real_ecoli_ont_`, and the jobs of one group wrote over each other's `.out`/`.err` logs in `~/lh_logs`. Results were not affected (they are saved under the full set name).
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `hpc/submit_batch31.sh` | L69 | EDIT | Job name `b31_r_$name` -> `b31_r_${name#ecoli_}` (e.g. `b31_r_ont_h_w1`, at most 15 characters). |
+| `hpc/submit_real.sh` | L37 | EDIT | Job name `real_$name` -> `rl_${name#ecoli_}` (e.g. `rl_hifi_h_w1`). |
+Applied on Aqua with the same two `sed` commands before submitting; `bash -n` passes.

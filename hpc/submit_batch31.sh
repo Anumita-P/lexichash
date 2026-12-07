@@ -66,7 +66,7 @@ case "$TASK" in
       if [ -n "$ONLY" ]; then ok=0; for p in $ONLY; do case "$name" in "$p"*) ok=1 ;; esac; done; [ $ok = 1 ] || continue; fi
       if [ "$FORCE" != 1 ] && [ -s "$B/real/${name}__raw_summary.csv" ] && [ -s "$B/real/${name}__hpc_summary.csv" ] && [ -s "$B/real/${name}__cap2_summary.csv" ]; then skipped=$((skipped+1)); continue; fi
       grp=real; case "$name" in *ont*) grp=ont ;; *hifi*|*ccs*) grp=hifi ;; *pfal*|*falc*) grp=pfal ;; esac
-      sub "b31_r_$name" 06:00:00 TASK=real SETS_DIR="$SDIR" NAME="$name" GROUP="$grp" MODES="${MODES:-raw hpc cap2}"
+      sub "b31_r_${name#ecoli_}" 06:00:00 TASK=real SETS_DIR="$SDIR" NAME="$name" GROUP="$grp" MODES="${MODES:-raw hpc cap2}"
     done ;;
   e4nctc)
     for name in $(nctc_names); do
