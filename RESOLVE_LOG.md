@@ -678,3 +678,11 @@ Result H2 (homopolymers, default scorer, all pairs): hpc minus raw AUPRC is -0.0
 Result H3 (edit-tolerant match, default scorer, all pairs, min run 8): +0.010 at 5 %, +0.037 (20 % substitutions) and +0.070 (substitution only) at 15 %; min run 0 gives +0.054 and +0.100, so the run threshold costs gain. On the alpha 5 pool (candidates still come from exact matches) the gain at 15 % is only +0.007 and +0.008. For count y >= 14 and exp-decay 0.02 over all masks the all-pairs gain at 15 % is +0.14 to +0.19, pool gain +0.01 to +0.05. The threshold (+0.005 at 15 %) is met on all pairs and on the pool, but the large gains need tolerant matching to find candidates, which this test does not do. NCTC E4 not run.
 Deviations from the plan: E2 used mask seed 1 only; E3 NCTC seed 1 only; E1 400 bp variant added post hoc; one random genome without repeats; one mask draw per seed; simulated seeds share read positions across q.
 Limits: simulated errors are iid; indel-substitution comparison depends on the same genome and depth; E4 uses sketch contents only, no new candidate generation.
+
+## Batch 31, addendum - rebuilding a truncated real-read file (7 Dec 2026)
+Why: after copying `real_reads_out` between the laptop and Aqua, `ecoli_ont_h_w1_reads.fasta` was cut off at 6,258,688 bytes (637 of 1,015 reads) on both machines; the other 11 sets have equal read counts in the as-sequenced and forward files.
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/rebuild_reads.py` | L1-L75 | NEW FILE | Rebuilds `<set>_reads.fasta` from `<set>_fwd_reads.fasta` and the strand column of `<set>_reads.tsv` (minus-strand reads reverse-complemented back); writes `<set>_reads.rebuilt.fasta`; exits 1 unless the rebuilt file starts with the exact bytes of the damaged file. |
+| `tests/test_rebuild_reads.py` | L1-L37 | NEW FILE | Truncated file, non-prefix file, no old file. ALL PASS. |
+Note: the file on the laptop was overwritten by an rsync in the wrong direction (Aqua to laptop), so the original is gone; the rebuilt file is checked against the surviving 6.26 MB.
