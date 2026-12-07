@@ -694,3 +694,11 @@ Why: PBS keeps only the first 15 characters of a job name (`hpc/submit.sh` L22),
 | `hpc/submit_batch31.sh` | L69 | EDIT | Job name `b31_r_$name` -> `b31_r_${name#ecoli_}` (e.g. `b31_r_ont_h_w1`, at most 15 characters). |
 | `hpc/submit_real.sh` | L37 | EDIT | Job name `real_$name` -> `rl_${name#ecoli_}` (e.g. `rl_hifi_h_w1`). |
 Applied on Aqua with the same two `sed` commands before submitting; `bash -n` passes.
+
+## Batch 33 - one-command scripts for the Mac-Aqua round trip (7 Dec 2026)
+Why: Aqua cannot reach GitHub, so every code update and result copy was a chain of pasted scp/ssh/tar commands, and one rsync in the wrong direction overwrote a good file. These scripts run on the Mac, ask for the password once (one shared ssh connection) and copy data Mac -> Aqua only, results Aqua -> Mac only.
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `tools/push_to_aqua.sh` | L1-L62 | NEW FILE | Checks the VPN, copies the committed code (git archive of hpc, tests, tools, evaluation without results, lexic_hash.cpp, README, RESOLVE_LOG; about 200 KB) and unpacks it in ~/lexichash, writes `.lh_code_version`; `--data` copies real_reads_out and prints read counts; `--run CMD` runs commands there as dry runs, `--submit` for real; ends with running/waiting job counts. |
+| `tools/pull_from_aqua.sh` | L1-L30 | NEW FILE | Job counts and names; runs hpc/collect.sh on Aqua and copies the archive into ~/lexichash; `--status` for counts only. |
+Tested in the sandbox with stub ssh/scp/nc/qstat commands (a fake Aqua home folder): code copy and version file, dry-run prefix reaches the command, `--submit` drops it, collect and copy back. Not yet run against the real Aqua.
