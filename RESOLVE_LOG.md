@@ -742,3 +742,12 @@ Why: the paper presents results as the original LexicHash paper does (per-set sc
 | `evaluation/pr_curve_scores.py` | L1-L90 | NEW FILE | Per-pair scores of all methods on one data set (our C++ scores, the authors' LexicHash, Mash k=12 at 500 and 1,000, minimap2 ava-pb) saved as .npz for precision-recall curves; runs the authors' code with PYTHONPATH set to the upstream folder (PYTHONSAFEPATH in the analysis kernel had hidden its package). |
 | `evaluation/results/figures/` | - | NEW | `fig_baselines_sketch_size.png`, `fig_pr_curves.png`, README. |
 Observation: on NCTC4672 Mash's highest-scoring pairs are mostly false (precision near 0 at the lowest recall), and our scores stay above 0.95 precision up to recall 0.8.
+
+## Batch 37 - mechanism of the substitution-versus-indel gap (8 Dec 2026)
+Why: batch 31 found substitutions harder than indels at equal error (opposite of H1). Papers read first (Claude Doc "Reading notes: papers for the match-length model"); plan and predictions committed before any result (c2a3def).
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/PLAN_batch37_matchlength.md` | L1-L38 | NEW FILE | Steps, predictions P1-P6, decision rule. |
+| `evaluation/matchlength_model.py` | L1-L284 | NEW FILE | Instrumented sketch (same values as the C++ program, 3,000 of 3,000), mutation with homology map (same draws as error_model.py), random-hash ablation (splitmix64), per-cell statistics, window bookkeeping. |
+| `evaluation/results/batch37/` | - | NEW | README with results, per-cell CSVs, decomposition, model check against E1. |
+Result in one line: the gap is mostly anchor agreement (62-97 % per seed); it comes from window bookkeeping, displacement, shifted anchors and, specific to LexicHash, substitutions in the mask-preferred prefix never keeping the anchor; it does not depend on the mask order (random-hash selection keeps it) or on runs; homopolymer-clustered indels make matches longer. Predictions P1, P4, P5 fail; P2, P6 not supported; P3's magnitude wrong. Details and limits in the README.
