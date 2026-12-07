@@ -728,3 +728,9 @@ Why: results of the jobs submitted on 7 Dec (archive lh_results_20261208_0112.ta
 | `evaluation/results/batch31/e3_real/` | - | NEW | Homopolymer reductions on the 6 HiFi sets (`reductions_summary.md`, per-set summaries). ONT sets still queued. |
 | `evaluation/results/batch31/e4_nctc/` | - | NEW | Edit-tolerant match on 5 NCTC sets (`e4_nctc_summary.md`); the other 36 were taken out of the queue and are resubmitted. |
 Results. Held-out check (primary: exp-decay 0.02 over all masks minus exp-decay 0.1 top 100, all pairs): HiFi +0.178 (3 of 3, +0.173 to +0.184), Nanopore +0.024 (3 of 3, +0.022 to +0.027), so the scorer picked after seeing the first sets holds on new sets; on Nanopore the mean of top 100 is 0.006 higher than the candidate (secondary). Pools: alpha 5 holds 64-65 % (HiFi) and 59 % (Nanopore) of true pairs, alpha 10 99-100 % and 95-96 %, alpha 20 about 100 %; with alpha 10 the candidate reaches 0.984-0.994 (HiFi) and 0.903-0.914 (Nanopore). E3 HiFi: hpc changes all-pairs AUPRC by -0.001 to +0.003 (no effect, as expected for accurate reads). E4 NCTC (5 sets, min run 8, all pairs): +0.008 (exp-decay 0.1 top 100 and 0.02 all), +0.024 (count y >= 14); pool +0.002 to +0.011; meets the +0.005 threshold on all pairs.
+
+## Batch 34, addendum - Aqua's git has no `-C` (8 Dec 2026)
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/run_original.py` | L42 | EDIT | `git -C DIR rev-parse` -> `git rev-parse` with `cwd=DIR` (Aqua's git 1.x refused `-C`; the upstream commit would have been recorded as "unknown"). |
+| `hpc/README.md` | L157 | EDIT | Same for the check command. |
