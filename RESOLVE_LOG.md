@@ -683,6 +683,6 @@ Limits: simulated errors are iid; indel-substitution comparison depends on the s
 Why: after copying `real_reads_out` between the laptop and Aqua, `ecoli_ont_h_w1_reads.fasta` was cut off at 6,258,688 bytes (637 of 1,015 reads) on both machines; the other 11 sets have equal read counts in the as-sequenced and forward files.
 | File | Lines | Kind | What |
 |---|---|---|---|
-| `evaluation/rebuild_reads.py` | L1-L75 | NEW FILE | Rebuilds `<set>_reads.fasta` from `<set>_fwd_reads.fasta` and the strand column of `<set>_reads.tsv` (minus-strand reads reverse-complemented back); writes `<set>_reads.rebuilt.fasta`; exits 1 unless the rebuilt file starts with the exact bytes of the damaged file. |
-| `tests/test_rebuild_reads.py` | L1-L37 | NEW FILE | Truncated file, non-prefix file, no old file. ALL PASS. |
+| `evaluation/rebuild_reads.py` | L1-L67 | NEW FILE | Rebuilds `<set>_reads.fasta` from `<set>_fwd_reads.fasta` and the strand column of `<set>_reads.tsv` (minus-strand reads reverse-complemented back); writes `<set>_reads.rebuilt.fasta`; exits 1 unless the rebuilt file starts with the exact bytes of the damaged file. |
+| `tests/test_rebuild_reads.py` | L1-L32 | NEW FILE | Truncated file, non-prefix file, no old file. ALL PASS. |
 Note: the file on the laptop was overwritten by an rsync in the wrong direction (Aqua to laptop), so the original is gone; the rebuilt file is checked against the surviving 6.26 MB.
