@@ -111,8 +111,9 @@ def contig_lengths(ref):
     return {name: len(seq) for name, seq, _ in mappy.fastx_read(ref)}
 
 
-def select_windows(kept, ctg_len, n_windows, n_reads, depth, rng):
-    """Cut n_windows evenly spaced windows from the largest contig and thin reads starting in them to depth."""
+def select_windows(kept, ctg_len, n_windows, n_reads, depth, rng, offset=0.0):
+    """Cut n_windows evenly spaced windows from the largest contig and thin reads starting in them to depth.
+    offset shifts every window centre by that fraction of the spacing (0.5 = halfway between the default centres)."""
     ctg = max(ctg_len, key=ctg_len.get)
     on = sorted((r for r in kept if r["ctg"] == ctg), key=lambda r: r["start"])
     if not on:
@@ -125,7 +126,7 @@ def select_windows(kept, ctg_len, n_windows, n_reads, depth, rng):
         print("note: window width %d bp; only %d non-overlapping window(s) fit on %s" % (width, n_windows, ctg))
     out = []
     for w in range(n_windows):
-        centre = (w + 0.5) * glen / n_windows
+        centre = (w + 0.5 + offset) * glen / n_windows
         g0 = int(min(max(centre - width / 2, 0), glen - width))
         inwin = [r for r in on if g0 <= r["start"] < g0 + width]
         bases = sum(r["end"] - r["start"] for r in inwin)
@@ -195,6 +196,10 @@ def main():
     ap.add_argument("--threads", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--theta", type=float, default=0.2)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--offset", type=float, default=0.0,
+                    help="shift the window centres by this fraction of their spacing (0.5 = between the default windows)")
+    ap.add_argument("--exclude-reads", nargs="*", default=[], metavar="TSV",
+                    help="NAME_reads.tsv files of earlier sets: their reads are not used (held-out sets)")
     a = ap.parse_args()
     try:
         import mappy  # noqa: F401
@@ -243,8 +248,19 @@ def main():
     if not kept:
         sys.exit("no usable reads: check that --ref is the right strain and --read-type matches the data")
 
+    excluded = 0
+    if a.exclude_reads:
+        drop = set()
+        for tsv in a.exclude_reads:
+            with open(tsv) as fh:
+                next(fh)
+                drop.update(line.split("\t", 1)[0] for line in fh if line.strip())
+        before = len(kept)
+        kept = [r for r in kept if r["name"] not in drop]
+        excluded = before - len(kept)
+        print("excluded %d reads used by %d earlier set(s)" % (excluded, len(a.exclude_reads)))
     rng = random.Random(a.seed)
-    wins = select_windows(kept, ctg_len, a.n_windows, a.n_reads, a.depth, rng)
+    wins = select_windows(kept, ctg_len, a.n_windows, a.n_reads, a.depth, rng, a.offset)
     # only the reads that were selected are read a second time (positions, not sequences, were kept above)
     need = {r["ord"] for w in wins for r in w["reads"]}
     seqs = {}
@@ -263,7 +279,9 @@ def main():
                      preset=preset, contig=w["ctg"], window_start=w["g0"], window_width=w["width"],
                      available_reads_in_window=w["available_reads"], available_depth=round(w["available_depth"], 2),
                      keep_probability=round(w["keep_prob"], 4), target_depth=a.depth, seed=a.seed,
-                     min_mapq=a.min_mapq, min_qcov=a.min_qcov, input_reads_mapped=total, drop_reasons=reasons)
+                     min_mapq=a.min_mapq, min_qcov=a.min_qcov, input_reads_mapped=total, drop_reasons=reasons,
+                     window_offset=a.offset, excluded_reads=excluded,
+                     exclude_files=[os.path.basename(t) for t in a.exclude_reads])
         s = write_set(outdir, name, w["reads"], a.theta, extra)
         summaries.append(s)
         print("%s: %d reads, mean length %.0f, %d true pairs (theta >= %.2f), %.2f partners per read, "
