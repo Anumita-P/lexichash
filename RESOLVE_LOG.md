@@ -734,3 +734,11 @@ Results. Held-out check (primary: exp-decay 0.02 over all masks minus exp-decay 
 |---|---|---|---|
 | `evaluation/run_original.py` | L42 | EDIT | `git -C DIR rev-parse` -> `git rev-parse` with `cwd=DIR` (Aqua's git 1.x refused `-C`; the upstream commit would have been recorded as "unknown"). |
 | `hpc/README.md` | L157 | EDIT | Same for the check command. |
+
+## Batch 36 - draft paper figures (8 Dec 2026)
+Why: the paper presents results as the original LexicHash paper does (per-set scatter, example precision-recall curves) plus a summary table; ROC curves are left out of the main figures because AUROC is at or above 0.99 for nearly every method.
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/pr_curve_scores.py` | L1-L90 | NEW FILE | Per-pair scores of all methods on one data set (our C++ scores, the authors' LexicHash, Mash k=12 at 500 and 1,000, minimap2 ava-pb) saved as .npz for precision-recall curves; runs the authors' code with PYTHONPATH set to the upstream folder (PYTHONSAFEPATH in the analysis kernel had hidden its package). |
+| `evaluation/results/figures/` | - | NEW | `fig_baselines_sketch_size.png`, `fig_pr_curves.png`, README. |
+Observation: on NCTC4672 Mash's highest-scoring pairs are mostly false (precision near 0 at the lowest recall), and our scores stay above 0.95 precision up to recall 0.8.
