@@ -159,3 +159,6 @@ Same test as batch 23 on the P. falciparum 3D7 genome (23.3 Mb, AT-rich), at dep
 
 ## Mask-count sweep (batch 27)
 `mask_count_sweep.py run` sketches each NCTC set once with 1000 cyclic masks (seeds 1-3) and scores the nested first 100, 250, 500, 750 and 1000 masks (all pairs with max y >= 14); `timing` runs the C++ program with each count on 4 sets (wall time, memory, alpha 5 pool); `summary` writes `results/mask_count_sweep/mask_count_summary.md`, including the gain split by GC content and by baseline AUPRC.
+
+## Real HiFi and Nanopore reads: results (batch 29)
+Six real-read sets made with `prepare_long_reads.py` (E. coli K-12 MG1655: PacBio HiFi bc2008 and the Loman Nanopore 2D reads, 3 windows each, about 1,000 reads at depth 10), evaluated like the simulations (`scorer_ablation.py`, 500 masks, seeds 1-3, alpha 5, as sequenced and as a forward-strand copy). Results in `results/real_reads/` (`summarize_sim_rc.py` per read type, `compare_sim_genomes.py` against the simulations); `scorer_across_data.py` tabulates selected scorers over every data type (`scorers_across_data.md`); `saturation_check.py` counts pairs whose match reaches the sketch length.
