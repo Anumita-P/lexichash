@@ -9,6 +9,7 @@ int max_k = 32;
 
 int n_hash = 500;
 int n_cpu = 4;
+int SKETCH_IMPL = 0; // 0 = reference (get_candidate_locs), 1 = fast (get_candidate_locs_fast, batch 32); same sketches, see tests/test_sketch_impl.*
 int MIN_K = 14;
 int MAX_K = 32;
 bool RC = true;
@@ -365,6 +366,77 @@ pair<vector<int>, int> get_candidate_locs(const vector<int> &seq, const vector<i
     return {result, MAX_K};
 }
 
+// ---- batch 32: faster first phase of the sketch (same algorithm, identical results) ------------------------------------
+// get_candidate_locs above is kept unchanged as the reference. This version returns exactly the same candidate positions and the
+// same n_matching (tests/test_sketch_impl.cpp compares them on random, repetitive and read-end-adversarial sequences), but:
+//   - the sequence is a byte array (1 byte per base instead of 4);
+//   - the list of all start positions is never built: the first filter scans the sequence directly;
+//   - two buffers that live as long as the read are reused for every mask (the reference allocates about 13 vectors per call);
+//   - the answer is written into w.res instead of a new vector.
+struct CandWorkspace
+{
+    vector<int> A, B; // A = candidates (positions advanced by j), B = those that match the preferred base
+    vector<int> res;  // result: start positions
+};
+
+int get_candidate_locs_fast(const uint8_t *seq, int size, const vector<int> &mask, CandWorkspace &w)
+{
+    if ((int)w.A.size() < size)
+    {
+        w.A.resize(size);
+        w.B.resize(size);
+    }
+    int *A = w.A.data();
+    int *B = w.B.data();
+    vector<int> &res = w.res;
+    const int lim = size - MIN_K; // the reference starts from every position i < size - MIN_K
+    int nc = 0;                   // number of candidates in A (j > 0)
+    for (int j = 0; j < MAX_K; ++j)
+    {
+        const int pref = preferred_base(mask[j]);
+        int nn = 0;
+        if (j == 0)
+        {
+            for (int i = 0; i < lim; ++i)
+                if (seq[i] == pref)
+                    B[nn++] = i;
+        }
+        else
+        {
+            for (int t = 0; t < nc; ++t)
+            {
+                const int c = A[t];
+                if (c < size && seq[c] == pref)
+                    B[nn++] = c;
+            }
+        }
+        if (nn == 0)
+        {
+            res.clear();
+            if (j == 0)
+                for (int i = 0; i < lim; ++i)
+                    res.push_back(i);
+            else
+                for (int t = 0; t < nc; ++t)
+                    res.push_back(A[t] - j);
+            return j;
+        }
+        if (nn == 1)
+        {
+            res.assign(1, B[0] - j);
+            return j + 1;
+        }
+        nc = 0; // candidates for the next base: advance by one, drop those that would leave the read
+        for (int t = 0; t < nn; ++t)
+            if (B[t] + 1 < size)
+                A[nc++] = B[t] + 1;
+    }
+    res.clear();
+    for (int t = 0; t < nc; ++t)
+        res.push_back(A[t] - MAX_K);
+    return MAX_K;
+}
+
 int extend_candidates(const vector<int> &seq, const vector<int> &mask, vector<int> &candidate_locs, int n_matching)
 {
     int j = n_matching;
@@ -425,6 +497,13 @@ uint64_t lexicographic_first(const vector<int> &seq, const vector<int> &mask)
     // cout<<"reached inside lexicographic_first\n";
     auto [candidate_locs, n_matching] = get_candidate_locs(seq, mask);
     int lex_first_idx = extend_candidates(seq, mask, candidate_locs, n_matching);
+    return hash_val(seq, mask, lex_first_idx);
+}
+
+uint64_t lexicographic_first_fast(const vector<int> &seq, const uint8_t *seq8, const vector<int> &mask, CandWorkspace &w)
+{
+    int n_matching = get_candidate_locs_fast(seq8, (int)seq.size(), mask, w);
+    int lex_first_idx = extend_candidates(seq, mask, w.res, n_matching);
     return hash_val(seq, mask, lex_first_idx);
 }
 
@@ -564,6 +643,21 @@ pair<vector<uint64_t>, vector<uint64_t>> get_seq_sketch(const string &seq,const 
 
     // cout<<"reached inside get_seq_sketch\n";
 
+    if (SKETCH_IMPL == 1)
+    {
+        CandWorkspace w;
+        vector<uint8_t> seq8(seq_int.begin(), seq_int.end());
+        for (const auto &mask : masks)
+            sketch.push_back(lexicographic_first_fast(seq_int, seq8.data(), mask, w));
+        if (RC)
+        {
+            auto seq_int_rc = to_int_seq(reverse_complement(seq));
+            vector<uint8_t> seq8_rc(seq_int_rc.begin(), seq_int_rc.end());
+            for (const auto &mask : masks)
+                sketch_rc.push_back(lexicographic_first_fast(seq_int_rc, seq8_rc.data(), mask, w));
+        }
+        return {sketch, sketch_rc};
+    }
     for (const auto &mask : masks)
     {
         sketch.push_back(lexicographic_first(seq_int, mask)); // Assuming one hash value per mask
@@ -919,6 +1013,19 @@ int main(int argc, char *argv[])
         {
             RC = false;
         }
+        else if (arg == "--sketch_impl" && i + 1 < argc)
+        {
+            string v = argv[++i];
+            if (v == "ref")
+                SKETCH_IMPL = 0;
+            else if (v == "fast")
+                SKETCH_IMPL = 1;
+            else
+            {
+                cerr << "Error: --sketch_impl must be ref or fast\n";
+                return 1;
+            }
+        }
         
         
         else if (arg == "--help")
@@ -965,6 +1072,7 @@ int main(int argc, char *argv[])
     cout << "max_k = " << max_k << "\n";
     cout << "n_hash = " << n_hash << "\n";
     cout << "RC = " << (RC ? "true" : "false") << "\n";
+    cout << "sketch_impl = " << (SKETCH_IMPL == 1 ? "fast" : "ref") << "\n";
     cout<< "alpha = " << alpha << "\n";
     // Start timing
 
