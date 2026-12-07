@@ -1,3 +1,5 @@
+> **Records only, not used in the paper (decision of 7 Dec 2026).** These numbers come from `evaluation/minhash_baseline.py`, which keeps the original LexicHash repository's MinHash pairing and scoring code but replaces its sketching step with our own vectorised version. Because that step is not the original code, the paper uses the official Mash (v2.3) as the MinHash-type baseline instead (`evaluation/baseline_mash.py`, results in `evaluation/results/baselines/`).
+
 # MinHash against LexicHash on 41 NCTC data sets
 
 No reverse complements; theta >= 0.2; mean over seeds per data set, then over data sets. MinHash: original pairing and scoring code with vectorised sketching (evaluation/minhash_baseline.py), 500 hash functions, k as listed. Pool `top_5n` has the size of the LexicHash `pipeline_a5` pool (5n pairs); `all_returned` is everything MinHash returns (more pairs for small k).

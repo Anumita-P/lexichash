@@ -17,7 +17,7 @@ fi
 trap '"${SSH[@]}" -O exit "$DEST" >/dev/null 2>&1 || true' EXIT
 
 echo "== your jobs on Aqua:"
-"${SSH[@]}" "$DEST" "qstat -u $AQUA_USER 2>/dev/null | awk '\$2==\"$AQUA_USER\"{n[\$10]++; s[\$10]=s[\$10]\" \"\$4} END{for(k in n) printf \"  %d %s:%s\n\", n[k], (k==\"R\"?\"running\":(k==\"Q\"?\"waiting\":k)), s[k]}'" || true
+"${SSH[@]}" "$DEST" "bash -lc 'qstat -u $AQUA_USER' | awk '\$2==\"$AQUA_USER\"{n[\$10]++; s[\$10]=s[\$10]\" \"\$4} END{for(k in n) printf \"  %d %s:%s\n\", n[k], (k==\"R\"?\"running\":(k==\"Q\"?\"waiting\":k)), s[k]}'" || true
 [ "$STATUS" = 1 ] && exit 0
 
 out="$("${SSH[@]}" "$DEST" "cd ~/lexichash && bash hpc/collect.sh" | tail -1)"
