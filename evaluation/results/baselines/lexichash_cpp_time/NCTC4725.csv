@@ -1,0 +1,5 @@
+dataset,method,n_hash,threads,wall_s,cpu_s,maxrss_mb,n_reads
+NCTC4725,LexicHash C++ (ref),100,1,8.43,8.319,30.3,1002
+NCTC4725,LexicHash C++ (ref),500,1,39.243,38.774,44.2,1002
+NCTC4725,LexicHash C++ (fast),100,1,5.006,5.0,30.4,1002
+NCTC4725,LexicHash C++ (fast),500,1,24.597,24.338,44.2,1002

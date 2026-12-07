@@ -149,6 +149,19 @@ Without `--genome` the simulated sets use a random 1.2 Mb genome (no repeats); w
 and real-read tasks, `--sims "1 2"` the simulation seeds, `--modes "raw hpc"` the reductions, `--small` runs the tiny version of any task.
 Read FASTA files stay in scratch (they are reproducible from the seeds). Test locally: `LH_PREBUILT=<binary> bash hpc/tests/test_batch31.sh`.
 
+## H. The LexicHash authors' original MinHash (batch 34; for the baseline table)
+```bash
+# on the Mac: copy the untouched upstream code (commit 39eb919) once
+bash tools/push_to_aqua.sh --copy ~/lexichash/LexicHash_upstream_39eb919.tgz
+# on Aqua
+cd ~ && tar xzf LexicHash_upstream_39eb919.tgz && git -C LexicHash_upstream rev-parse --short HEAD    # must print 39eb919
+cd ~/lexichash
+DRY_RUN=1 bash hpc/submit_orig.sh          # 4 jobs of about 10 data sets, 20 cores each
+bash hpc/submit_orig.sh
+```
+Each job runs MinHash with 100 hash functions for k = 7..16 (the range of the LexicHash paper) on its data sets; results in
+`~/lh_results/original/<data set>.csv`. A rerun skips finished (method, hashes, k) rows. About 27 CPU-hours in all.
+
 ## Getting the results home
 ```
 bash hpc/collect.sh                         # on the cluster: packs csv/md/png (no FASTA) into ~/lh_results_<date>.tar.gz
