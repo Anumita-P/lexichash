@@ -656,3 +656,16 @@ Merged `real-reads-eval` (batch 29) into `main` without conflicts. Then prepared
 | `evaluation/heldout_check.py` | L1-L75 | NEW FILE | Comparison fixed before the held-out results: candidate (exp-decay 0.02, all masks) minus default (exp-decay 0.1, top 100), AUPRC, mixed strands, strand-aware, all pairs, per set; secondary: each alpha pool and candidate minus mean of top 100. On the batch 29 sets it reproduces the batch 29 numbers (HiFi +0.202, Nanopore +0.023 over the default; Nanopore -0.006 against mean of top 100). |
 | `hpc/README.md` | L112-L128 | ADD | Sections E (depth 1 and pools) and F (real-read sets). |
 Note on the held-out windows: with about 1,000 reads at depth 10 a window is about 0.9 Mb wide, and the free stretches between the three default windows of the 4.6 Mb genome are about 0.65 Mb, so windows at offset 0.5 overlap the earlier ones by about 0.1-0.6 Mb of genome; the reads themselves are all new (`--exclude-reads`).
+
+## Batch 32 - faster sketching, step 1 (branch `sketch-speed`, from `main`, 7 Dec 2026)
+Why: profiling (NCTC1080, 1,003 reads, 500 masks, 1 thread) put 57 s of the run into sketching and under 0.4 s into the prefix tree and pair aggregation; phase 1 of `get_candidate_locs` (finding the longest run of preferred bases) is 99.7 % of sketching. The original function is kept unchanged as the reference.
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `mycode/lexic_hash.cpp` | L12 | ADD | `int SKETCH_IMPL = 0;` (0 = reference, 1 = fast). |
+| `mycode/lexic_hash.cpp` | L369-L439 | ADD | `CandWorkspace` (two reusable buffers) and `get_candidate_locs_fast`: same start range (i < size - MIN_K), same read-end drop rule (candidate dropped when loc + 1 >= size), same candidate order and same return value (number of levels used) as `get_candidate_locs`; filters the candidate list level by level instead of rescanning the read. |
+| `mycode/lexic_hash.cpp` | L503-L509 | ADD | `lexicographic_first_fast` (same tie-breaking by rank, leftmost wins; same padding). |
+| `mycode/lexic_hash.cpp` | L646-L660 | ADD | `SKETCH_IMPL == 1` branch in `get_seq_sketch`, forward and reverse complement. |
+| `mycode/lexic_hash.cpp` | L1016-L1028, L1075 | ADD | `--sketch_impl ref|fast` option and a line `sketch_impl = ...` in the output. Default stays `ref`. |
+| `tests/test_sketch_impl.cpp` | L1-L128 | NEW FILE | Compares candidate vectors and returned level for both versions on 84,000 random and adversarial cases (min_k 8, 14, 20; reads ending in the preferred string; tandem repeats; short reads); mutation-tested. |
+| `tests/test_sketch_impl.py` | L1-L138 | NEW FILE | Runs the binary with both options and requires byte-identical `sketches.txt` and `pairwise_results.txt` (cyclic and permutation masks, min_k 8/14/20, rc on/off, seeds 1-3, 1 and 2 threads, max_k 20; `--fasta` adds real sets). ALL PASS. |
+Real data check: NCTC1080, 500 masks, min_k 14, no rc, 1 thread: `sketches.txt` and `pairwise_results.txt` byte-identical. "Sketching took": reference 40,976 and 41,602 ms, fast 21,718 and 24,148 ms (two runs each, shared CPU), so about 1.8 times faster; this is lower than the loop counts suggested. Not yet done: timing on Aqua, bitmap version (step 2), sorted-window index (step 3); default left at `ref`.
