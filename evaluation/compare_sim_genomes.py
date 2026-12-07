@@ -47,6 +47,8 @@ def main():
         d["group"] = name
         parts.append(d)
     d = pd.concat(parts, ignore_index=True)
+    alphas = sorted({float(p[len("pipeline_a"):]) for p in d.pool.unique() if p.startswith("pipeline_a")})
+    pools = ["pipeline_a%g" % x for x in alphas] + ["all_pairs"]   # every alpha pool present, then all pairs
     L = ["# Read-set groups compared", ""]
     for name, _ in a.group:
         g = d[d.group == name]
@@ -55,8 +57,10 @@ def main():
           "| Group | Pool | maxy | expdecay (0.1, top 100) | mean top 100 |", "|---|---|---|---|---|"]
     m = d[(d.data == "mixed") & (d.setting == "rc_strand_aware")]
     for name, _ in a.group:
-        for pool in ("pipeline_a5", "all_pairs"):
+        for pool in pools:
             cells = []
+            if not ((m.group == name) & (m.pool == pool)).any():
+                continue
             for sc, _p in KEEP:
                 x = m[(m.group == name) & (m.pool == pool) & (m.scorer == sc)].auprc
                 cells.append("%.3f (%.3f-%.3f)" % (x.mean(), x.min(), x.max()))
@@ -65,8 +69,10 @@ def main():
           "| Group | Pool | Data | no_rc | rc_fwd_rows_only | rc_strand_aware |", "|---|---|---|---|---|---|"]
     r = d[d.scorer == "maxy"].groupby(["group", "pool", "data", "setting"]).recall_scored.mean().unstack("setting")
     for name, _ in a.group:
-        for pool in ("pipeline_a5", "all_pairs"):
+        for pool in pools:
             for data in ("mixed", "fwd"):
+                if (name, pool, data) not in r.index:
+                    continue
                 row = r.loc[(name, pool, data)]
                 L.append("| %s | %s | %s | %.3f | %.3f | %.3f |" % (name, pool, data, row["no_rc"], row["rc_fwd_rows_only"], row["rc_strand_aware"]))
     open(a.out, "w").write("\n".join(L) + "\n")

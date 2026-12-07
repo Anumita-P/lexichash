@@ -152,6 +152,30 @@ def test_bam(tmp, ref, reads):
     check(a == b and len(a) > 0, "unaligned BAM input gives the same reads as FASTA input")
 
 
+def test_heldout(tmp, ref, fa):
+    """--exclude-reads drops the reads of earlier sets; --offset moves the windows."""
+    base = os.path.join(tmp, "ho_base", "a")
+    run(["--reads", fa, "--ref", ref, "--read-type", "ont", "--out-prefix", base, "--n-windows", "2", "--n-reads", "100",
+         "--depth", "10", "--threads", "1", "--seed", "3"])
+    tsvs = [base + "_w%d_reads.tsv" % w for w in (1, 2)]
+    used = set()
+    for t in tsvs:
+        used.update(l.split("\t", 1)[0] for l in list(open(t))[1:])
+    ho = os.path.join(tmp, "ho_new", "b")
+    txt = run(["--reads", fa, "--ref", ref, "--read-type", "ont", "--out-prefix", ho, "--n-windows", "2", "--n-reads", "100",
+               "--depth", "10", "--threads", "1", "--seed", "3", "--offset", "0.5", "--exclude-reads"] + tsvs)
+    check("excluded %d reads" % len(used) in txt, "held-out run reports the %d excluded reads" % len(used))
+    new = set()
+    for w in (1, 2):
+        new.update(l.split("\t", 1)[0] for l in list(open(ho + "_w%d_reads.tsv" % w))[1:])
+    check(len(new) > 0 and not (new & used), "held-out sets share no read with the earlier sets (%d new reads)" % len(new))
+    s0 = json.load(open(base + "_w1_summary.json"))
+    s1 = json.load(open(ho + "_w1_summary.json"))
+    check(s1["window_offset"] == 0.5 and s1["excluded_reads"] == len(used) and s1["window_start"] != s0["window_start"],
+          "summary records the offset (%.1f), the excluded reads and a moved window (%d -> %d)"
+          % (s1["window_offset"], s0["window_start"], s1["window_start"]))
+
+
 def main():
     try:
         import mappy  # noqa: F401
@@ -162,6 +186,7 @@ def main():
         ref, fa, reads = make(tmp)
         test_fasta(tmp, ref, fa)
         test_bam(tmp, ref, reads)
+        test_heldout(tmp, ref, fa)
     print("ALL PASS")
 
 

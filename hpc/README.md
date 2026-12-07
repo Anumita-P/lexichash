@@ -109,6 +109,23 @@ Results go to `~/lh_results/sim_rc/` (small files only; the simulated FASTA file
 the same command skips finished pairs. `--method sample --sample real.fastq` takes read lengths and qualities from a real read file instead of the
 SEQUEL error model. Test locally: `PBSIM=<exe> PBSIM_DATA=<pbsim3/data> SJS_DIR=... LH_PREBUILT=... bash hpc/tests/test_hpc_scripts.sh`.
 
+## E. Depth 1 and larger candidate pools (batch 30)
+```bash
+# simulations at depth 1 for every genome in ~/sim_genomes, pools at alpha 5, 10 and 20, into ~/lh_results/sim_rc_depth1
+DRY_RUN=1 bash hpc/submit_simulate.sh --depth 1 --alphas "5 10 20" --out-dir sim_rc_depth1 --walltime 12:00:00
+bash hpc/submit_simulate.sh --depth 1 --alphas "5 10 20" --out-dir sim_rc_depth1 --walltime 12:00:00
+```
+`--out-dir` keeps these results apart from `sim_rc` (depth 3); finished (genome, seed) pairs in that folder are skipped.
+
+## F. Real-read sets (made on the Mac with evaluation/prepare_long_reads.py)
+```bash
+# copy the folder of sets from the Mac first: scp -P 40826 -r ~/lexichash/real_reads_out be22b004@aqua.iitm.ac.in:~/
+DRY_RUN=1 bash hpc/submit_real.sh --sets-dir ~/real_reads_out --alphas "5 10 20"
+bash hpc/submit_real.sh --sets-dir ~/real_reads_out --alphas "5 10 20"
+```
+One job per set (`NAME_reads.fasta` + `NAME.txt` and the `_fwd` copies); results in `~/lh_results/real_reads`; `--only "PREFIX ..."` limits the sets.
+Test locally: `LH_PREBUILT=<binary> REAL_SET_DIR=<folder> REAL_SET=<NAME> bash hpc/tests/test_real_and_outdir.sh`.
+
 ## Getting the results home
 ```
 bash hpc/collect.sh                         # on the cluster: packs csv/md/png (no FASTA) into ~/lh_results_<date>.tar.gz
