@@ -154,7 +154,7 @@ Read FASTA files stay in scratch (they are reproducible from the seeds). Test lo
 # on the Mac: copy the untouched upstream code (commit 39eb919) once
 bash tools/push_to_aqua.sh --copy ~/lexichash/LexicHash_upstream_39eb919.tgz
 # on Aqua
-cd ~ && tar xzf LexicHash_upstream_39eb919.tgz && git -C LexicHash_upstream rev-parse --short HEAD    # must print 39eb919
+cd ~ && tar xzf LexicHash_upstream_39eb919.tgz && (cd LexicHash_upstream && git rev-parse --short HEAD)    # must print 39eb919 (Aqua git is too old for -C)
 cd ~/lexichash
 DRY_RUN=1 bash hpc/submit_orig.sh          # 4 jobs of about 10 data sets, 20 cores each
 bash hpc/submit_orig.sh

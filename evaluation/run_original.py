@@ -39,7 +39,7 @@ UPSTREAM_COMMIT = "39eb919"
 
 def upstream_commit(d):
     try:
-        return subprocess.run(["git", "-C", d, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip() or "unknown"
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=d, capture_output=True, text=True).stdout.strip() or "unknown"
     except OSError:
         return "unknown"
 
