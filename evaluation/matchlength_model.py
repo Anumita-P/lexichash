@@ -282,3 +282,40 @@ def bookkeeping(e, sub_share, seed, n=200000, ls=(14, 20, 32)):
             good.append(bool(same[q:q + l].all() and (s >= 0).all() and (np.diff(s) == 1).all()))
         out[l] = float(np.mean(good))
     return out
+
+
+def shifted_probe(e=0.15, sub_share=0.0, seeds=(1, 2), n_pairs=20, length=2000, n_masks=500):
+    """U14 probe: for non-homologous anchors that still share y >= 14, where Y's anchor starts relative to X's
+    (offset in source coordinates; None if Y's anchor starts on an inserted base) and which events lie within
+    2 bases of X's anchor start."""
+    import pandas as pd
+    rows = []
+    for seed in seeds:
+        rng = np.random.default_rng(9000 + seed)
+        masks = rng.integers(0, 4, size=(n_masks, 32))
+        for _ in range(n_pairs):
+            x = rng.integers(0, 4, size=length).astype(np.uint8)
+            yv, hmap, ev = mutate_with_map(x, e, sub_share, rng)
+            X, Y = to_cpp(x), to_cpp(yv)
+            px, sx, _ = sketch(X, masks)
+            py, sy, _ = sketch(Y, masks)
+            yy = prefix_len(sx, sy)
+            hom = hmap[px] == py
+            inv = np.full(len(yv), -1)
+            ok = hmap >= 0
+            inv[hmap[ok]] = np.flatnonzero(ok)
+            ep = np.array([p for _, p in ev])
+            ek = np.array([k for k, _ in ev])
+            for h in np.flatnonzero(~hom & (yy >= 14)):
+                p, q = px[h], py[h]
+                src_y = inv[q]
+                near = ek[(ep >= p - 2) & (ep <= p + 2)]
+                # placement ambiguity: X's anchor start sits in a run of >= 2 equal bases, or Y's anchor starts on an
+                # inserted base that copies a neighbour (the error model's choice of which copy is "edited" is arbitrary)
+                start_in_run = bool((p > 0 and x[p - 1] == x[p]) or x[p + 1] == x[p])
+                dup = bool(src_y < 0 and ((q > 0 and yv[q - 1] == yv[q]) or (q + 1 < len(yv) and yv[q + 1] == yv[q])))
+                rows.append(dict(seed=seed, offset=(src_y - p) if src_y >= 0 else None,
+                                 y_start_inserted=bool(src_y < 0), y=int(yy[h]),
+                                 events_near_start=",".join(sorted(near)) if len(near) else "",
+                                 x_start_in_run=start_in_run, inserted_copies_neighbour=dup))
+    return pd.DataFrame(rows)

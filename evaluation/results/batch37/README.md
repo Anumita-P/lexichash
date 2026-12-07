@@ -31,6 +31,12 @@ Per seed the anchor share ranges from 62 % to 97 %; the prefix share is noise ar
    survives 5.0 % of hits. After an indel the base sliding into place is new and can be preferred: survival 9.2 % (deletion), 10.9 % (insertion).
 3. *Displacement.* With no hit in the distinguishing prefix, the anchor is kept 62.3 % of the time with substitutions and 65.4-67.1 % with indels.
 4. *Shifted anchors.* With indels, 0.8 % of non-homologous anchors still share >= 14 bases (substitutions: 0.0 %), adding 18-26 % of the gap.
+   *Follow-up (8 Dec, `shifted_anchor_probe.csv`, e = 0.15, indels only, 2 seeds x 20 pairs, 119 cases):* 109 of 119 (92 %) are the same
+   anchor under an equivalent alignment. In 63 the anchor start sits in a run of two equal bases and the indel is labelled one base to the
+   other side (offset +-1); in 46 the copy's anchor starts on an inserted base that copies its neighbour. The error model's position map
+   (`hmap`) decides which copy of a repeated base was edited, and that choice is arbitrary. So "shifted anchors" are mostly a labelling
+   artefact of our homology definition: they belong with anchor agreement, not as a separate mechanism. The ratio itself is unaffected
+   (y compares content). The main-grid decomposition was not recomputed with an ambiguity-aware homology.
 5. *Continuation.* After the first indel inside a homologous prefix the match runs on for 0.46-0.68 bases on average (substitutions: ~0.01).
 
 **Predictions** (decision rule: holds at e = 0.10, 0.15 and 0.20 in each of 3 seeds):
@@ -45,7 +51,7 @@ Per seed the anchor share ranges from 62 % to 97 %; the prefix share is noise ar
 | P6 | a source with no runs moves the ratio toward 1 | not supported: 1.16 / 1.18 / 1.39, lower at 10 and 15 % but not in every seed |
 
 So the gap is **not** specific to the mask order: a minimum over substrings under any hash keeps most of it (P5). The parts that are
-generic: window bookkeeping, displacement, and shifted anchors. The part that is specific to LexicHash: substitutions in the preferred-base
+generic: window bookkeeping and displacement ("shifted anchors" are mostly the same anchor; see 4). The part that is specific to LexicHash: substitutions in the preferred-base
 prefix never keep the anchor, indels sometimes do.
 
 **Model** (`model_vs_E1.csv`): P(y >= 14) = pi * c * (1 - e)^(14 - dbar) * (1 + shifted), with pi = E[(1 - e)^(d* - delta)] * exp(-lambda e)

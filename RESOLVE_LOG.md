@@ -751,3 +751,13 @@ Why: batch 31 found substitutions harder than indels at equal error (opposite of
 | `evaluation/matchlength_model.py` | L1-L284 | NEW FILE | Instrumented sketch (same values as the C++ program, 3,000 of 3,000), mutation with homology map (same draws as error_model.py), random-hash ablation (splitmix64), per-cell statistics, window bookkeeping. |
 | `evaluation/results/batch37/` | - | NEW | README with results, per-cell CSVs, decomposition, model check against E1. |
 Result in one line: the gap is mostly anchor agreement (62-97 % per seed); it comes from window bookkeeping, displacement, shifted anchors and, specific to LexicHash, substitutions in the mask-preferred prefix never keeping the anchor; it does not depend on the mask order (random-hash selection keeps it) or on runs; homopolymer-clustered indels make matches longer. Predictions P1, P4, P5 fail; P2, P6 not supported; P3's magnitude wrong. Details and limits in the README.
+
+### Batch 37 addendum - shifted anchors (8 Dec 2026)
+- `evaluation/matchlength_model.py`: new function `shifted_probe` at the end of the file (about 40 lines). For non-homologous anchors that
+  still share y >= 14 it records the offset of the copy's anchor in source coordinates, events within 2 bases of the anchor start, whether
+  the start sits in a run of two equal bases (`x_start_in_run`) and whether the copy's anchor starts on an inserted base that copies a
+  neighbour (`inserted_copies_neighbour`). Why: assumptions-log item U14 ("shifted anchors are measured, not explained").
+- `evaluation/results/batch37/shifted_anchor_probe.csv`: 119 rows (e = 0.15, indels only, seeds 1-2, 20 pairs each, seeds 9000+seed).
+- `evaluation/results/batch37/README.md`, mechanism 4: follow-up paragraph added; "generic" sentence changed. Why: 109 of 119 cases are an
+  indel inside a two-base run at the anchor's start, so the error model's position map labels an equivalent alignment as a different anchor.
+  The gap ratio is unchanged; only its attribution moves from "shifted" to anchor agreement. Not recomputed on the main grid (flagged).
