@@ -42,7 +42,7 @@ The largest of 500 match lengths is a noisy summary. On noisy reads a few chance
 
 \paragraph{Contributions.}
 \begin{itemize}
-  \item A score that uses many match lengths (exponential decay over the top 100, or their mean), evaluated on 41 NCTC data sets with bootstrap intervals over data sets.
+  \item A score that uses many match lengths (exponential decay over the top 100, or their mean), evaluated on 41 NCTC data sets with bootstrap intervals over data sets.\flag{the original supplement (Section B) already averaged the top 2--8 match lengths in its strobemers comparison; cite it and present our scores as extending it}
   \item A learned pair classifier on 25 summaries of the 500 match lengths, with its calibration and its transfer to unseen data sets; used as an upper bound.
   \item A C++ reimplementation, and a check of the original code's pair cap ($\alpha$ times the number of reads).
   \item Strand-aware scoring of reverse complements, tested on simulated reads with exact truth.

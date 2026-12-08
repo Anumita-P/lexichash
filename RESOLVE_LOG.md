@@ -802,3 +802,9 @@ Result in one line: the gap is mostly anchor agreement (62-97 % per seed); it co
   authors' LexicHash too; minimap2 beats every LexicHash setting at every threshold; Mash with 1,000 hashes beats our best 500-mask score
   at every threshold (39 of 41). At 500 the all-masks decay against Mash k=12 goes from +0.009 (+0.003 to +0.016) at 0.1 to +0.004
   (-0.001 to +0.011) at 0.2 and +0.000 (-0.005 to +0.009; better on 12 of 41) at 0.3; the top-100 decay goes from +0.015 to -0.022.
+
+### Reading, 9 Dec 2026 (no code change)
+- LexicHash supplement (btad652, 11 pages) and Na et al. 2003 (truncated suffix trees) read from PDFs supplied by Anumita; notes in the
+  sketching literature-review doc. The supplement gives no sketching algorithm; its Section B already averages the top x = 2-8 match
+  lengths for the strobemers comparison, so `manuscript/main.tex` gets a flag on contribution 1 (cite it). Manuscript doc Open items and
+  change log row 39 updated the same way.
