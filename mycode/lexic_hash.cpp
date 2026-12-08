@@ -9,7 +9,7 @@ int max_k = 32;
 
 int n_hash = 500;
 int n_cpu = 4;
-int SKETCH_IMPL = 0; // 0 = reference (get_candidate_locs), 1 = fast (get_candidate_locs_fast, batch 32); same sketches, see tests/test_sketch_impl.*
+int SKETCH_IMPL = 0; // 0 = reference (get_candidate_locs), 1 = fast (get_candidate_locs_fast, batch 32), 2 = bitmap, 3 = sa (batch 38); same sketches, see tests/test_sketch_impl.*
 int MIN_K = 14;
 int MAX_K = 32;
 bool RC = true;
@@ -507,6 +507,232 @@ uint64_t lexicographic_first_fast(const vector<int> &seq, const uint8_t *seq8, c
     return hash_val(seq, mask, lex_first_idx);
 }
 
+// ---- batch 38: two more implementations of the same sketch (same results as the reference; tests/test_sketch_impl.*) -------
+//
+// (a) Bitmap first phase. For each read, one bitmap per base (bit i set when base i is that base) is built once and shared by all
+//     masks. The survivors after depth j are a bitmap over START positions: S_j = S_(j-1) AND (B[p_j] >> j). It returns exactly the
+//     candidates (same order) and n_matching of get_candidate_locs, so extend_candidates and hash_val are reused unchanged.
+//     Reference rules kept: starts i < size - MIN_K; a start whose substring has ended is dropped (its shifted bit is 0); if
+//     nothing matches at depth j, the survivors that still have a base at depth j are returned; one match returns at once; after
+//     MAX_K bases, only starts with i + MAX_K < size are returned (the reference drops a start when advancing past the read end).
+struct BitReadIndex
+{
+    int size = 0, nw = 0;
+    vector<uint64_t> B[4]; // B[b][w] bit t = (seq[64w + t] == b); one zero word of padding at the end
+};
+
+void build_bit_index(const uint8_t *seq, int size, BitReadIndex &R)
+{
+    R.size = size;
+    R.nw = size / 64 + 2;
+    for (int b = 0; b < 4; ++b)
+        R.B[b].assign(R.nw, 0);
+    for (int i = 0; i < size; ++i)
+        R.B[seq[i]][i >> 6] |= 1ULL << (i & 63);
+}
+
+struct BitWorkspace
+{
+    vector<uint64_t> S, T;
+    vector<int> res;
+};
+
+static inline uint64_t shifted_word(const vector<uint64_t> &B, int w, int j) // word w of (B >> j), 0 <= j < 64
+{
+    return j == 0 ? B[w] : ((B[w] >> j) | (B[w + 1] << (64 - j)));
+}
+
+static void bits_to_starts(const vector<uint64_t> &S, int lo, int hi, int below, vector<int> &out) // set bits < below, increasing
+{
+    out.clear();
+    for (int w = lo; w <= hi; ++w)
+    {
+        uint64_t x = S[w];
+        while (x)
+        {
+            int i = (w << 6) + __builtin_ctzll(x);
+            if (i >= below)
+                return;
+            out.push_back(i);
+            x &= x - 1;
+        }
+    }
+}
+
+int get_candidate_locs_bitmap(const BitReadIndex &R, const vector<int> &mask, BitWorkspace &w)
+{
+    const int size = R.size, nw = R.nw;
+    const int lim = size - MIN_K;
+    if ((int)w.S.size() < nw)
+    {
+        w.S.assign(nw, 0);
+        w.T.assign(nw, 0);
+    }
+    if (lim <= 0) // no valid start: the reference returns an empty list with n_matching 0
+    {
+        w.res.clear();
+        return 0;
+    }
+    // S = valid starts
+    int lo = 0, hi = (lim - 1) >> 6;
+    for (int x = lo; x <= hi; ++x)
+        w.S[x] = ~0ULL;
+    if (lim & 63)
+        w.S[hi] = (1ULL << (lim & 63)) - 1;
+    for (int j = 0; j < MAX_K; ++j)
+    {
+        const vector<uint64_t> &Bp = R.B[preferred_base(mask[j])];
+        long long cnt = 0;
+        int nlo = -1, nhi = -1;
+        for (int x = lo; x <= hi; ++x)
+        {
+            uint64_t t = w.S[x] & shifted_word(Bp, x, j);
+            w.T[x] = t;
+            if (t)
+            {
+                cnt += __builtin_popcountll(t);
+                if (nlo < 0)
+                    nlo = x;
+                nhi = x;
+            }
+        }
+        if (cnt == 0)
+        {
+            bits_to_starts(w.S, lo, hi, size - j, w.res); // survivors that still have a base at depth j
+            return j;
+        }
+        if (cnt == 1)
+        {
+            w.res.assign(1, (nlo << 6) + __builtin_ctzll(w.T[nlo]));
+            return j + 1;
+        }
+        for (int x = nlo; x <= nhi; ++x)
+            w.S[x] = w.T[x];
+        lo = nlo;
+        hi = nhi;
+    }
+    bits_to_starts(w.S, lo, hi, size - MAX_K, w.res);
+    return MAX_K;
+}
+
+uint64_t lexicographic_first_bitmap(const vector<int> &seq, const BitReadIndex &R, const vector<int> &mask, BitWorkspace &w)
+{
+    int n_matching = get_candidate_locs_bitmap(R, mask, w);
+    int lex_first_idx = extend_candidates(seq, mask, w.res, n_matching);
+    return hash_val(seq, mask, lex_first_idx);
+}
+
+// (b) Suffix-array descent. For each read, the valid starts i < size - MIN_K are sorted once by their first MAX_K bases (2 bits per
+//     base, left-aligned 64-bit key; shorter substrings at the read end are zero-filled and placed before equal keys by length).
+//     For any prefix, the starts that share it form one contiguous range, whatever order is later used to choose among them. Per
+//     mask, a greedy walk takes at each depth j the existing next base with the best rank under mask[j]; a substring that ends at
+//     depth j (at most one per read) sits first in its range and is skipped while another start continues, as the reference drops
+//     ended candidates. The walk stops when one start is left or after MAX_K bases (then all starts left share the same MAX_K
+//     bases). The sketch is hash_val of the chosen start, so padding is applied exactly as in the reference.
+//     Assumes MAX_K <= 32 (one 64-bit key per start), as the rest of this program does.
+struct SAReadIndex
+{
+    int n = 0;
+    vector<uint64_t> key; // sorted keys
+    vector<int> start;    // start positions, in key order
+    vector<uint8_t> len;  // min(MAX_K, size - start)
+};
+
+void build_sa_index(const uint8_t *seq, int size, SAReadIndex &R)
+{
+    const int lim = size - MIN_K;
+    R.n = max(0, lim);
+    vector<pair<uint64_t, uint32_t>> v(R.n); // (key, (len << 24) | start) -- start < 2^24 assumed for reads
+    // rolling key from the right: key_i = (c_i << 62) | (key_(i+1) >> 2), truncated to MAX_K bases
+    const uint64_t keep = MAX_K >= 32 ? ~0ULL : ~((1ULL << (64 - 2 * MAX_K)) - 1);
+    uint64_t k = 0;
+    for (int i = size - 1; i >= 0; --i)
+    {
+        k = ((uint64_t)seq[i] << 62) | (k >> 2);
+        k &= keep;
+        if (i < lim)
+        {
+            int l = min(MAX_K, size - i);
+            v[i] = {k, ((uint32_t)l << 24) | (uint32_t)i};
+        }
+    }
+    sort(v.begin(), v.end()); // by key, then by length (shorter first), then by start
+    R.key.resize(R.n);
+    R.start.resize(R.n);
+    R.len.resize(R.n);
+    for (int t = 0; t < R.n; ++t)
+    {
+        R.key[t] = v[t].first;
+        R.len[t] = (uint8_t)(v[t].second >> 24);
+        R.start[t] = (int)(v[t].second & 0xFFFFFF);
+    }
+}
+
+static inline int code_at(uint64_t key, int j) { return (int)((key >> (62 - 2 * j)) & 3); }
+
+int sa_descend(const SAReadIndex &R, const vector<int> &mask) // returns the chosen start (smallest start among ties)
+{
+    int lo = 0, hi = R.n; // [lo, hi)
+    for (int j = 0; j < MAX_K && hi - lo > 1; ++j)
+    {
+        if (R.len[lo] == j) // the one start whose substring ended at this depth: worse than any base, skip it
+            ++lo;
+        // boundaries of the four next-base ranges in [lo, hi); codes are non-decreasing in this range
+        int bnd[5];
+        bnd[0] = lo;
+        bnd[4] = hi;
+        if (hi - lo <= 16)
+        {
+            int t = lo;
+            for (int c = 0; c < 4; ++c)
+            {
+                while (t < hi && code_at(R.key[t], j) == c)
+                    ++t;
+                bnd[c + 1] = t;
+            }
+        }
+        else
+        {
+            for (int c = 1; c < 4; ++c)
+            {
+                int a = bnd[c - 1], b = hi;
+                while (a < b) // first index with code >= c
+                {
+                    int m = (a + b) >> 1;
+                    if (code_at(R.key[m], j) < c)
+                        a = m + 1;
+                    else
+                        b = m;
+                }
+                bnd[c] = a;
+            }
+        }
+        int best = 4, bc = -1;
+        for (int c = 0; c < 4; ++c)
+            if (bnd[c + 1] > bnd[c])
+            {
+                int r = base_rank(c, mask[j]);
+                if (r < best)
+                {
+                    best = r;
+                    bc = c;
+                }
+            }
+        lo = bnd[bc];
+        hi = bnd[bc + 1];
+    }
+    // ties left after MAX_K bases are identical over MAX_K bases; return the smallest start (as the reference does)
+    int s = R.start[lo];
+    for (int t = lo + 1; t < hi; ++t)
+        s = min(s, R.start[t]);
+    return s;
+}
+
+uint64_t lexicographic_first_sa(const vector<int> &seq, const SAReadIndex &R, const vector<int> &mask)
+{
+    return hash_val(seq, mask, sa_descend(R, mask));
+}
+
 string convert_hash_to_string(uint64_t hash, vector<int> mask)
 {
     string result;
@@ -643,6 +869,32 @@ pair<vector<uint64_t>, vector<uint64_t>> get_seq_sketch(const string &seq,const 
 
     // cout<<"reached inside get_seq_sketch\n";
 
+    if (SKETCH_IMPL == 2 || SKETCH_IMPL == 3)
+    {
+        BitReadIndex bi;
+        BitWorkspace bw;
+        SAReadIndex si;
+        auto one_strand = [&](const vector<int> &si_seq, vector<uint64_t> &out)
+        {
+            vector<uint8_t> s8(si_seq.begin(), si_seq.end());
+            if (SKETCH_IMPL == 2)
+            {
+                build_bit_index(s8.data(), (int)s8.size(), bi);
+                for (const auto &mask : masks)
+                    out.push_back(lexicographic_first_bitmap(si_seq, bi, mask, bw));
+            }
+            else
+            {
+                build_sa_index(s8.data(), (int)s8.size(), si);
+                for (const auto &mask : masks)
+                    out.push_back(lexicographic_first_sa(si_seq, si, mask));
+            }
+        };
+        one_strand(seq_int, sketch);
+        if (RC)
+            one_strand(to_int_seq(reverse_complement(seq)), sketch_rc);
+        return {sketch, sketch_rc};
+    }
     if (SKETCH_IMPL == 1)
     {
         CandWorkspace w;
@@ -1020,9 +1272,13 @@ int main(int argc, char *argv[])
                 SKETCH_IMPL = 0;
             else if (v == "fast")
                 SKETCH_IMPL = 1;
+            else if (v == "bitmap")
+                SKETCH_IMPL = 2;
+            else if (v == "sa")
+                SKETCH_IMPL = 3;
             else
             {
-                cerr << "Error: --sketch_impl must be ref or fast\n";
+                cerr << "Error: --sketch_impl must be ref, fast, bitmap or sa\n";
                 return 1;
             }
         }

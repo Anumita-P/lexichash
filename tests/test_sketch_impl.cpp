@@ -1,6 +1,8 @@
-// Test for the fast first phase of the sketch (batch 32): get_candidate_locs_fast must return exactly what the reference
-// get_candidate_locs returns (candidate start positions in the same order AND n_matching), and lexicographic_first_fast the same
-// 64-bit sketch as lexicographic_first, on random, repetitive and read-end-adversarial sequences.
+// Test for the faster sketch implementations against the reference, on random, repetitive and read-end-adversarial sequences:
+//   batch 32: get_candidate_locs_fast must return exactly what get_candidate_locs returns (candidate start positions in the same
+//             order AND n_matching), and lexicographic_first_fast the same 64-bit sketch as lexicographic_first;
+//   batch 38: get_candidate_locs_bitmap the same candidates and n_matching, lexicographic_first_bitmap the same sketch;
+//             lexicographic_first_sa (suffix-array descent) the same sketch.
 //
 //   g++ -std=c++17 -fopenmp -O2 tests/test_sketch_impl.cpp -o /tmp/test_sketch_impl -lz && /tmp/test_sketch_impl
 #define main lexichash_main_unused
@@ -30,6 +32,16 @@ static void compare(const vector<int> &seq, const vector<int> &mask, CandWorkspa
         fail("candidate positions differ", seq, mask);
     if (ref_nm != fast_nm)
         fail("n_matching differs", seq, mask);
+    BitReadIndex bi;
+    BitWorkspace bw;
+    build_bit_index(s8.data(), (int)seq.size(), bi);
+    int bit_nm = get_candidate_locs_bitmap(bi, mask, bw);
+    if (ref_cands != bw.res)
+        fail("bitmap candidate positions differ", seq, mask);
+    if (ref_nm != bit_nm)
+        fail("bitmap n_matching differs", seq, mask);
+    SAReadIndex si;
+    build_sa_index(s8.data(), (int)seq.size(), si);
     ++n_checked;
     if (ref_cands.size() > 1)
         ++n_tied;
@@ -38,8 +50,13 @@ static void compare(const vector<int> &seq, const vector<int> &mask, CandWorkspa
         ++n_empty_ret; // extend_candidates would read candidate_locs[0] of an empty vector: the reference itself is undefined here
         return;
     }
-    if (lexicographic_first(seq, mask) != lexicographic_first_fast(seq, s8.data(), mask, w))
+    uint64_t ref = lexicographic_first(seq, mask);
+    if (ref != lexicographic_first_fast(seq, s8.data(), mask, w))
         fail("sketch differs", seq, mask);
+    if (ref != lexicographic_first_bitmap(seq, bi, mask, bw))
+        fail("bitmap sketch differs", seq, mask);
+    if (ref != lexicographic_first_sa(seq, si, mask))
+        fail("sa sketch differs", seq, mask);
 }
 
 static int preferred(const vector<int> &mask, int j) { return preferred_base(mask[j]); }
@@ -66,6 +83,8 @@ int main()
                 int len = MAX_K + (int)(rng() % 60);
                 if (trial % 7 == 0)
                     len = MAX_K + (int)(rng() % 4); // reads just above the minimum length
+                if (trial % 11 == 10)
+                    len = 200 + (int)(rng() % 3000); // longer reads (batch 38: bitmap words, many candidates)
                 vector<int> seq(len);
                 int kind = trial % 9;
                 for (int i = 0; i < len; ++i)

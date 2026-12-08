@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""End-to-end check of --sketch_impl fast against --sketch_impl ref: sketches.txt and pairwise_results.txt must be byte-identical.
+"""End-to-end check of --sketch_impl fast, bitmap and sa (batch 38) against --sketch_impl ref: sketches.txt and
+pairwise_results.txt must be byte-identical.
 
-  python3 tests/test_sketch_impl.py --cpp-bin ./lexichash [--fasta real_reads.fasta ...]
+  python3 tests/test_sketch_impl.py --cpp-bin ./lexichash [--impl fast bitmap sa] [--fasta real_reads.fasta ...]
 
 Synthetic reads (random, homopolymers, tandem repeats, reads that start or end with the preferred string of a mask in the mask file,
 short reads) are run for min_k 8, 14, 20, with and without reverse complements, with cyclic and permutation mask files, and with
@@ -97,11 +98,20 @@ def make_reads(path, masks, rng, n=70):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cpp-bin", required=True)
+    ap.add_argument("--impl", nargs="+", default=["fast", "bitmap", "sa"])
     ap.add_argument("--fasta", nargs="*", default=[])
     a = ap.parse_args()
     binary = os.path.abspath(a.cpp_bin)
     rng = random.Random(7)
     with tempfile.TemporaryDirectory() as tmp:
+        o1 = os.path.join(tmp, "ref")
+
+        def compare(impl, label, fa, min_k, rc, mf=None, **kw):
+            o2 = os.path.join(tmp, impl)
+            run(binary, fa, o2, impl, min_k, rc, mf, **kw)
+            check(same(o1, o2, "sketches.txt") and same(o1, o2, "pairwise_results.txt"),
+                  "%s, %s: sketches.txt and pairwise_results.txt byte-identical" % (impl, label))
+
         for perm in (False, True):
             mf = os.path.join(tmp, "masks_%d.txt" % perm)
             masks = make_masks(mf, 40, 32, perm, rng)
@@ -109,28 +119,23 @@ def main():
             make_reads(fa, masks, rng)
             for min_k in (8, 14, 20):
                 for rc in (False, True):
-                    o1, o2 = os.path.join(tmp, "ref"), os.path.join(tmp, "fast")
                     run(binary, fa, o1, "ref", min_k, rc, mf)
-                    run(binary, fa, o2, "fast", min_k, rc, mf)
-                    check(same(o1, o2, "sketches.txt"), "perm=%s min_k=%d rc=%s: sketches.txt byte-identical" % (perm, min_k, rc))
-                    check(same(o1, o2, "pairwise_results.txt"), "perm=%s min_k=%d rc=%s: pairwise_results.txt byte-identical" % (perm, min_k, rc))
-        # masks drawn by --seed, several seeds, 2 threads for the fast version (reads are processed in parallel)
+                    for impl in a.impl:
+                        compare(impl, "perm=%s min_k=%d rc=%s" % (perm, min_k, rc), fa, min_k, rc, mf)
+        # masks drawn by --seed, several seeds, 2 threads for the new versions (reads are processed in parallel)
         fa = os.path.join(tmp, "reads_0.fasta")
         for seed in (1, 2, 3):
-            o1, o2 = os.path.join(tmp, "ref"), os.path.join(tmp, "fast")
             run(binary, fa, o1, "ref", 14, True, None, seed=seed, n_hash=60)
-            run(binary, fa, o2, "fast", 14, True, None, seed=seed, n_hash=60, cpus=2)
-            check(same(o1, o2, "sketches.txt"), "seed %d, drawn masks, 2 threads: sketches.txt byte-identical" % seed)
+            for impl in a.impl:
+                compare(impl, "seed %d, drawn masks, 2 threads" % seed, fa, 14, True, None, seed=seed, n_hash=60, cpus=2)
         # smaller max_k
-        o1, o2 = os.path.join(tmp, "ref"), os.path.join(tmp, "fast")
         run(binary, fa, o1, "ref", 8, True, None, max_k=20, n_hash=30)
-        run(binary, fa, o2, "fast", 8, True, None, max_k=20, n_hash=30)
-        check(same(o1, o2, "sketches.txt"), "max_k 20: sketches.txt byte-identical")
+        for impl in a.impl:
+            compare(impl, "max_k 20", fa, 8, True, None, max_k=20, n_hash=30)
         for f in a.fasta:
-            o1, o2 = os.path.join(tmp, "ref"), os.path.join(tmp, "fast")
             run(binary, f, o1, "ref", 14, True, None, n_hash=100)
-            run(binary, f, o2, "fast", 14, True, None, n_hash=100)
-            check(same(o1, o2, "sketches.txt") and same(o1, o2, "pairwise_results.txt"), "%s: sketches.txt and pairwise_results.txt byte-identical" % os.path.basename(f))
+            for impl in a.impl:
+                compare(impl, os.path.basename(f), f, 14, True, None, n_hash=100)
     print("ALL PASS")
 
 
