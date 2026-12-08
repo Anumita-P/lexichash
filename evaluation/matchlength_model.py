@@ -212,12 +212,39 @@ def check_against_cpp(cpp_bin, n_seqs=20, length=2000, n_masks=50, seed=7):
     return agree, n_seqs * n_masks
 
 
+
+def equivalent_anchor(x, yv, hmap, ev_pos, ev_kind, px, py, max_shift=2):
+    """C13: True where Y's anchor is X's anchor up to the placement of indels in its leading homopolymer run.
+
+    Both anchors begin with a run of the same base b; after that run, the first non-b base of Y is the copy of the first non-b base of X
+    (hmap), the two run lengths differ by at most max_shift, and an insertion or deletion lies in X's run or within 2 bases before it.
+    Under these conditions the error model's choice of which copy of b was edited is arbitrary, so the two anchors are the same
+    sequence under an equivalent alignment. Substitution-only edits never qualify (no indel), so hom is unchanged there."""
+    n, m = len(x), len(yv)
+    indel = ev_pos[ev_kind != "sub"] if len(ev_pos) else ev_pos
+    out = np.zeros(len(px), dtype=bool)
+    for h, (p, q) in enumerate(zip(px, py)):
+        b = x[p]
+        if yv[q] != b:
+            continue
+        rx = p
+        while rx < n and x[rx] == b:
+            rx += 1
+        ry = q
+        while ry < m and yv[ry] == b:
+            ry += 1
+        if rx >= n or ry >= m or hmap[rx] != ry or abs((rx - p) - (ry - q)) > max_shift:
+            continue
+        out[h] = bool(((indel >= p - 2) & (indel <= rx)).any())
+    return out
+
+
 def run_cell(e, sub_share, seed, n_pairs=100, length=2000, n_masks=500, selection="lex", source="random", hp_share=0.0):
     """One cell. Returns a dict of per-cell statistics and the per-(pair, mask) arrays."""
     rng = np.random.default_rng(1000 * seed + int(round(e * 100)) * 10 + int(round(sub_share * 4)))
     masks = rng.integers(0, 4, size=(n_masks, MAX_K))
     keys = rng.integers(0, 2 ** 63, size=(n_masks, 2), dtype=np.uint64) | np.uint64(1)
-    rec = {k: [] for k in ("y", "hom", "cause", "cont", "first_kind", "run_sel", "run_rand", "pos_frac")}
+    rec = {k: [] for k in ("y", "hom", "hom_amb", "cause", "cont", "first_kind", "run_sel", "run_rand", "pos_frac")}
     for _ in range(n_pairs):
         if source == "random":
             x = rng.integers(0, 4, size=length).astype(np.uint8)
@@ -238,6 +265,7 @@ def run_cell(e, sub_share, seed, n_pairs=100, length=2000, n_masks=500, selectio
         # events in source coordinates: substitution and deletion at p touch base p; an insertion at p sits after base p
         ev_pos = np.array([p for _, p in events], dtype=np.int64) if events else np.zeros(0, dtype=np.int64)
         ev_kind = np.array([k for k, _ in events]) if events else np.zeros(0, dtype="<U3")
+        hom_amb = hom | equivalent_anchor(x, yv, hmap, ev_pos, ev_kind, px, py)   # C13, no random draws
         eff = np.where(ev_kind == "ins", ev_pos + 1, ev_pos)          # first source base whose copy follows the event
         cause = np.full(n_masks, "kept", dtype="<U9")
         cont = np.full(n_masks, -1, dtype=np.int64)
@@ -256,7 +284,7 @@ def run_cell(e, sub_share, seed, n_pairs=100, length=2000, n_masks=500, selectio
                     cont[h] = yy[h] - t
         rr = rng.integers(0, length - MAX_K, size=n_masks)
         Xw = np.lib.stride_tricks.sliding_window_view(X, MAX_K)
-        for k, v in (("y", yy), ("hom", hom), ("cause", cause), ("cont", cont), ("first_kind", fk),
+        for k, v in (("y", yy), ("hom", hom), ("hom_amb", hom_amb), ("cause", cause), ("cont", cont), ("first_kind", fk),
                      ("run_sel", longest_run(sx)), ("run_rand", longest_run(Xw[rr])), ("pos_frac", px / length)):
             rec[k].append(v)
     return {k: np.concatenate(v) for k, v in rec.items()}

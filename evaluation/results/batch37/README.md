@@ -36,7 +36,17 @@ Per seed the anchor share ranges from 62 % to 97 %; the prefix share is noise ar
    other side (offset +-1); in 46 the copy's anchor starts on an inserted base that copies its neighbour. The error model's position map
    (`hmap`) decides which copy of a repeated base was edited, and that choice is arbitrary. So "shifted anchors" are mostly a labelling
    artefact of our homology definition: they belong with anchor agreement, not as a separate mechanism. The ratio itself is unaffected
-   (y compares content). The main-grid decomposition was not recomputed with an ambiguity-aware homology.
+   (y compares content).
+   *Main grid recomputed (8 Dec, `main_grid_ambiguity_aware.csv`, `decomposition_ambiguity_aware.csv`):* `run_cell` now also returns
+   `hom_amb` (function `equivalent_anchor`): an anchor also counts as homologous when both anchors begin with a run of the same base,
+   the first base after the run in Y is the copy of the first base after the run in X, the run lengths differ by at most 2, and an
+   insertion or deletion lies in X's run or up to 2 bases before it. It adds no random draws: the 24 indel-only and substitution-only
+   cells reproduce the old P(y >= 14) and pi exactly, and no substitution-only anchor is reclassified. On the cell checked first it
+   catches 107 of the 109 non-homologous anchors with y >= 14. Anchor agreement rises by 0.012-0.020 in indel-only cells. Split of the
+   log ratio, mean over 3 seeds, old -> ambiguity-aware anchor share: 86 -> 106 % (5 %), 82 -> 102 % (10 %), 70 -> 87 % (15 %),
+   81 -> 105 % (20 %). Per seed the anchor share is 78-124 %, the share of the match after a homologous anchor -24 to +22 % (noise
+   around zero, as before), and the remainder ("shifted") 0.0-0.8 %. So, with placement ambiguity counted, anchor agreement carries
+   the whole gap within seed noise.
 5. *Continuation.* After the first indel inside a homologous prefix the match runs on for 0.46-0.68 bases on average (substitutions: ~0.01).
 
 **Predictions** (decision rule: holds at e = 0.10, 0.15 and 0.20 in each of 3 seeds):
@@ -51,7 +61,7 @@ Per seed the anchor share ranges from 62 % to 97 %; the prefix share is noise ar
 | P6 | a source with no runs moves the ratio toward 1 | not supported: 1.16 / 1.18 / 1.39, lower at 10 and 15 % but not in every seed |
 
 So the gap is **not** specific to the mask order: a minimum over substrings under any hash keeps most of it (P5). The parts that are
-generic: window bookkeeping and displacement ("shifted anchors" are mostly the same anchor; see 4). The part that is specific to LexicHash: substitutions in the preferred-base
+generic: window bookkeeping and displacement ("shifted anchors" are the same anchor; see 4). The part that is specific to LexicHash: substitutions in the preferred-base
 prefix never keep the anchor, indels sometimes do.
 
 **Model** (`model_vs_E1.csv`): P(y >= 14) = pi * c * (1 - e)^(14 - dbar) * (1 + shifted), with pi = E[(1 - e)^(d* - delta)] * exp(-lambda e)

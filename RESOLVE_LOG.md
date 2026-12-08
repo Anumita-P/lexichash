@@ -780,3 +780,12 @@ Result in one line: the gap is mostly anchor agreement (62-97 % per seed); it co
   earlier 5-set table exactly. `evaluation/results/batch31/e4_nctc/`: 10 more sets (15 of 41). Minimum continuation 8, all pairs:
   +0.0083 (decay 0.1), +0.0076 (decay 0.02, all), +0.0213 (count y >= 14); alpha-5 pool +0.0011 to +0.0090.
 - Manuscript doc sections 3.2, 3.8, 3.9 and Open items, and `manuscript/main.tex`, updated with these numbers.
+
+### Batch 37 addendum 2 - ambiguity-aware homology on the main grid (8 Dec 2026, C13)
+- `evaluation/matchlength_model.py`: new function `equivalent_anchor` (about 25 lines, before `run_cell`); `run_cell` computes
+  `hom_amb = hom | equivalent_anchor(...)` right after the event arrays and returns it as a new key. No random draws added, so every
+  earlier output is unchanged (checked: 24 cells reproduce the stored P(y >= 14) and pi exactly).
+- New `evaluation/results/batch37/main_grid_ambiguity_aware.csv` (24 cells: e 0.05-0.20, s 0 and 1, seeds 1-3, 40 pairs, 500 masks) and
+  `decomposition_ambiguity_aware.csv` (per e and seed: old and new anchor share, prefix share, remainder).
+- `evaluation/results/batch37/README.md`, mechanism 4: paragraph on the recomputed split. Why: C13 left the 62-97 % anchor share as a
+  lower bound. Result: anchor share 87-106 % (means per error rate), 78-124 % per seed; the remainder ("shifted") is 0.0-0.8 %.
