@@ -808,3 +808,9 @@ Result in one line: the gap is mostly anchor agreement (62-97 % per seed); it co
   sketching literature-review doc. The supplement gives no sketching algorithm; its Section B already averages the top x = 2-8 match
   lengths for the strobemers comparison, so `manuscript/main.tex` gets a flag on contribution 1 (cite it). Manuscript doc Open items and
   change log row 39 updated the same way.
+
+### Batch 38 cross-reference (9 Dec 2026)
+- `manuscript/main.tex`, Section 3.5: provisional paragraph on the bitmap and suffix-array sketching (byte-identical to the reference on
+  41 NCTC sets; one thread, 500 masks: 48.9 s reference, 1.93 s bitmap, 1.43 s suffix array, Mash 6.64 s, minimap2 2.80 s), with a
+  flag to repeat the timings. Code, tests and results are on branch `sketch-speed` (commits 9c2038d, 18414d3, 2d939a1; its RESOLVE_LOG,
+  batch 38). Abstract left unchanged until the timings are repeated.
