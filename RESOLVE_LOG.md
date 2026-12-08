@@ -767,3 +767,16 @@ Result in one line: the gap is mostly anchor agreement (62-97 % per seed); it co
   `README.md`, `.gitignore`, and the built `main.pdf` (12 pages). Why: overnight instruction to draft the full LaTeX manuscript once
   the other tasks were done. Text and numbers copied from the manuscript doc (revision 32); additions listed in `manuscript/README.md`.
   Open items are red `[FLAG]` marks in the PDF. DOIs checked against Crossref; data-set citations not yet checked (flagged).
+
+### Aqua results pulled 8 Dec 2026, 20:08 IST (archive lh_results_20261208_2008.tar.gz)
+- `evaluation/results/baselines/original_minhash/` (41 CSVs, new): the authors' MinHash, 100 hashes, k 7-16, one run, upstream 39eb919
+  (Aqua, 20 threads, so its times are not used). `summary.md` and `summary_long.csv` regenerated with `--original-minhash`; rows without
+  MinHash are unchanged (checked by diff). Best k = 12: mean AUPRC 0.733 all pairs (0.737 with k chosen per set). Exp-decay (0.1, top 100)
+  at 100 masks minus MinHash k=12: +0.121 (+0.106 to +0.137, 41 of 41); our C++ max-y minus MinHash k=12: -0.017 (-0.041 to +0.008).
+- `evaluation/results/batch31/e3_real/`: the 6 Nanopore sets added (`ecoli_ont*` summary, group and reduction-stats files);
+  `reductions_summary.md` regenerated from the full per-row CSVs of the archive (HiFi rows unchanged). Nanopore, all pairs: hpc +0.0010
+  (default) and -0.0023 (all-masks decay), cap2 +0.0051 and +0.0037.
+- `evaluation/e4_nctc_summary.py` (new, about 45 lines): writes `e4_nctc_summary.md` from the per-set summaries; checked to reproduce the
+  earlier 5-set table exactly. `evaluation/results/batch31/e4_nctc/`: 10 more sets (15 of 41). Minimum continuation 8, all pairs:
+  +0.0083 (decay 0.1), +0.0076 (decay 0.02, all), +0.0213 (count y >= 14); alpha-5 pool +0.0011 to +0.0090.
+- Manuscript doc sections 3.2, 3.8, 3.9 and Open items, and `manuscript/main.tex`, updated with these numbers.
