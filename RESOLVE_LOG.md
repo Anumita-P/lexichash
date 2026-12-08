@@ -669,3 +669,29 @@ Why: profiling (NCTC1080, 1,003 reads, 500 masks, 1 thread) put 57 s of the run 
 | `tests/test_sketch_impl.cpp` | L1-L128 | NEW FILE | Compares candidate vectors and returned level for both versions on 84,000 random and adversarial cases (min_k 8, 14, 20; reads ending in the preferred string; tandem repeats; short reads); mutation-tested. |
 | `tests/test_sketch_impl.py` | L1-L138 | NEW FILE | Runs the binary with both options and requires byte-identical `sketches.txt` and `pairwise_results.txt` (cyclic and permutation masks, min_k 8/14/20, rc on/off, seeds 1-3, 1 and 2 threads, max_k 20; `--fasta` adds real sets). ALL PASS. |
 Real data check: NCTC1080, 500 masks, min_k 14, no rc, 1 thread: `sketches.txt` and `pairwise_results.txt` byte-identical. "Sketching took": reference 40,976 and 41,602 ms, fast 21,718 and 24,148 ms (two runs each, shared CPU), so about 1.8 times faster; this is lower than the loop counts suggested. Not yet done: timing on Aqua, bitmap version (step 2), sorted-window index (step 3); default left at `ref`.
+
+## Batch 38 - two faster sketch implementations with identical output (branch `sketch-speed`, 9 Dec 2026)
+Requirement (decided 9 Dec): any faster sketcher must give `sketches.txt` and `pairwise_results.txt` byte-identical to the
+reference; the default stays `--sketch_impl ref`. Background and the reading behind the two methods: the sketching literature-review
+doc (9 Dec), which derives the reference's selection rule from the code.
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `mycode/lexic_hash.cpp` | L12 | EDIT | SKETCH_IMPL comment lists 2 = bitmap, 3 = sa. |
+| `mycode/lexic_hash.cpp` | L510-L735 | NEW | (a) `BitReadIndex`, `build_bit_index`, `BitWorkspace`, `shifted_word`, `bits_to_starts`, `get_candidate_locs_bitmap`, `lexicographic_first_bitmap`: one bitmap per base per read, shared by all masks; survivors are a bitmap over start positions, S_j = S_(j-1) AND (B[p_j] >> j). Returns the same candidates (same order) and n_matching as `get_candidate_locs`, including its rules for valid starts (i < size - MIN_K), ended substrings, the unique-match early exit, the survivors returned when nothing matches at depth j (only those with a base at depth j) and the final filter i + MAX_K < size. `extend_candidates` and `hash_val` are reused unchanged. (b) `SAReadIndex`, `build_sa_index`, `code_at`, `sa_descend`, `lexicographic_first_sa`: valid starts sorted once per read by their first MAX_K bases (64-bit left-aligned key, zero-filled near the read end, shorter first among equal keys); per mask a greedy walk takes at each depth the existing next base with the best rank under mask[j], skipping the (at most one) substring that ends at that depth; it stops at one start or after MAX_K bases; output = `hash_val` of the chosen start, so padding is as in the reference. |
+| `mycode/lexic_hash.cpp` | L872-L898 | NEW | `get_seq_sketch`: branch for SKETCH_IMPL 2 and 3, one index per strand (forward, and the reverse complement when RC). |
+| `mycode/lexic_hash.cpp` | L1273-L1281 | EDIT | `--sketch_impl` accepts `bitmap` and `sa`; error text updated. |
+| `tests/test_sketch_impl.cpp` | header, `compare` | EDIT | Also checks bitmap candidates and n_matching against the reference, and the bitmap and sa sketches; adds reads of 200-3,200 bases every 11th trial. 84,000 (sequence, mask) pairs: 7 (MIN_K, MAX_K) settings x cyclic and permutation masks x 9 sequence kinds (random, homopolymer, tandem repeat, preferred string at start or at the read end, several preferred prefixes, two-letter reads). ALL PASS. |
+| `tests/test_sketch_impl.py` | `main` | EDIT | `--impl` list (default fast bitmap sa); every implementation compared with ref on the synthetic suite (cyclic and permutation masks, min_k 8/14/20, with and without reverse complements, 3 seeds with 2 threads, max_k 20). ALL PASS. |
+| `tests/check_impl_identical.py` | all | NEW | Byte-identical check on real data sets, resumable CSV. |
+| `evaluation/time_sketch_impls.py` | all | NEW | Times ref, fast, bitmap, sa, Mash k=12 (sketch + dist) and minimap2 ava-pb one after another per data set, one thread, as in batch 34. |
+| `evaluation/results/batch38/identical_nctc41.csv` | all | NEW | 41 NCTC sets x (no rc, rc) x (bitmap, sa), 500 masks: 164 of 164 byte-identical for both files. |
+| `evaluation/results/batch38/timing_nctc41.csv` | all | NEW | 451 rows (41 sets x 11 runs). |
+
+Timing (sandbox, 2 shared CPUs, one thread, no reverse complements; median wall time over 41 sets; indicative, to be repeated on a
+quieter machine): at 500 masks ref 48.9 s, fast 29.8 s, bitmap 1.93 s, sa 1.43 s; Mash k=12 (500 hashes) 6.64 s; minimap2 ava-pb
+2.80 s. At 100 masks: ref 10.2 s, fast 6.3 s, bitmap 0.49 s, sa 1.03 s; Mash (100) 1.85 s. Speed-up over ref (per set, median and
+range): bitmap 25.1 (18.0-28.0) at 500 and 21.1 (16.1-24.1) at 100; sa 34.1 (24.4-38.3) at 500 and 9.7 (7.9-11.7) at 100. The sa
+index is built once per read, so its cost barely grows with masks (about 1 ms per extra mask per set); the bitmap cost grows with
+masks; they cross between 100 and 500 masks. Bitmap and sa are faster than Mash and minimap2 on 41 of 41 sets at both sizes. Peak
+memory is unchanged (median 41 MB at 500 masks for all four; Mash 17 MB, minimap2 150 MB). The default stays `ref`.
