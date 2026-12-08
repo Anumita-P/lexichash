@@ -789,3 +789,16 @@ Result in one line: the gap is mostly anchor agreement (62-97 % per seed); it co
   `decomposition_ambiguity_aware.csv` (per e and seed: old and new anchor share, prefix share, remainder).
 - `evaluation/results/batch37/README.md`, mechanism 4: paragraph on the recomputed split. Why: C13 left the 62-97 % anchor share as a
   lower bound. Result: anchor share 87-106 % (means per error rate), 78-124 % per seed; the remainder ("shifted") is 0.0-0.8 %.
+
+### U1 - truth thresholds 0.1, 0.2, 0.3 (8 Dec 2026)
+- `evaluation/threshold_rescore.py` (new, about 150 lines): per NCTC set, scores all pairs once with every method (ours at 100 and 500
+  masks with the five fixed scorers, mask seed 1, `--sketch_impl fast` binary from branch sketch-speed, whose sketches are byte-identical
+  to `ref`; the authors' LexicHash at 100 and 500, one run; Mash k=12 at 100, 500 and 1,000; minimap2 ava-pb), then AUPRC at theta 0.1,
+  0.2, 0.3. Asserts that its theta >= 0.2 labels equal lh_eval's. Why: the baseline table stored only per-set AUPRC at 0.2, not
+  per-pair scores, so the methods had to be re-run (about 1 hour on 2 cores).
+- `evaluation/threshold_summary.py` (new, about 90 lines) and `evaluation/results/threshold/` (41 CSVs, `summary.md`).
+- Check: the 0.2 column reproduces the baseline table within 0.001 for every method (single seed against 3 seeds for ours).
+- Result: at 100 per read exp-decay (0.1, top 100) beats Mash k=12 on 41 of 41 sets at every threshold (+0.125, +0.107, +0.091) and the
+  authors' LexicHash too; minimap2 beats every LexicHash setting at every threshold; Mash with 1,000 hashes beats our best 500-mask score
+  at every threshold (39 of 41). At 500 the all-masks decay against Mash k=12 goes from +0.009 (+0.003 to +0.016) at 0.1 to +0.004
+  (-0.001 to +0.011) at 0.2 and +0.000 (-0.005 to +0.009; better on 12 of 41) at 0.3; the top-100 decay goes from +0.015 to -0.022.
