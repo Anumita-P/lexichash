@@ -830,3 +830,24 @@ pulled earlier are byte-identical to before.
 41-set means (minimum continuation 8, gain over exact, all pairs / alpha-5 pool): count y>=14 +0.0254 / +0.0114; all-masks decay
 +0.0090 / +0.0013; top-100 decay +0.0093 / +0.0053; max y -0.0069 / +0.0024 (positive on 10 and 19 of 41 sets). Without a minimum
 continuation the count gains +0.0383 over all pairs. The 15-set conclusions hold.
+
+## Manuscript - sketch construction written up as a method (branch `seed-paper-experiments`, 9 Dec 2026)
+Follows the structure agreed on 9 Dec: reference algorithm and its cost, bitmap first phase with its fallback, truncated suffix array,
+cost table, identity checks, then scaling and the mask-count crossover in Results. Sources: branch `sketch-speed`, RESOLVE_LOG
+batches 38-40 there, `evaluation/results/batch38` and `batch39` there. Every timing is still from the shared sandbox and carries a flag.
+New references (DOIs resolved against Crossref on 9 Dec; none retracted; all three read in full for the literature review):
+Abouelhoda et al. 2004, Na et al. 2003, Baeza-Yates and Gonnet 1992.
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `manuscript/main.tex` | L48 | NEW | Contribution: two exact accelerations of sketch construction. |
+| `manuscript/main.tex` | L64-L89 | NEW | Methods: "Sketch construction" (the code's selection rule: codes A0 T1 G2 C3, ranks (b - m_j) mod 4 rather than the paper's XOR, ended substrings worst, leftmost tie, padding can add to y; reference cost), "Bitmap first phase", "Truncated suffix array", Table `tab:sketchcost`, "Checks of identical output", "Timing of the sketching versions" (flag: replace with the dedicated-node runs). |
+| `manuscript/main.tex` | L173, L240 | EDIT | `\code{--...}` written `\code{-{}-...}` so the two hyphens print (they were printing as one: `--no_rc`, `--sketch_impl`); no change of wording. |
+| `manuscript/main.tex` | L244-L247 | NEW | Results 3.5: "Scaling with read length (provisional)" and "Choosing between the two versions (provisional)", from batch 39. |
+| `manuscript/main.tex` | L335-L336 | NEW | Related work: the three data structures, and that no method for many minimum queries under per-query orders was found (searches not exhaustive). |
+| `manuscript/references.bib` | end | NEW | `abouelhoda2004esa`, `na2003tst`, `baezayates1992shiftor`. |
+| `manuscript/main.pdf` | - | REBUILT | |
+
+Not yet in the LaTeX: seven rewordings laid as suggestions in the manuscript doc (abstract speed sentence; last contribution; Section 3.5
+"no speed claim" sentence, cluster sentence and provisional-timing sentence; limitations "Speed"; open items). They go into the LaTeX
+once accepted.
