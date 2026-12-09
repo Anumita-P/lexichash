@@ -748,3 +748,28 @@ The batch 38 sandbox runs used Mash 2.3 from the same release and minimap2 2.31-
 
 Tested in the sandbox with `hpc/tests/fake_qsub.sh` (2 sets, 1 repeat, parts short and full1, release binaries of Mash and
 minimap2): both parts ran to the end, unit test ALL PASS, all result files written, a second submission skipped both parts.
+
+## Batch 40 (results) - dedicated-node timings (branch `sketch-speed`, 9 Dec 2026)
+Jobs 2721358-2721361 (Aqua, whole nodes, Xeon Gold 6248), pulled 9 Dec 20:24 (`lh_speed_results_20261209_2024.tar.gz`). Unit test ALL
+PASS on the node; error logs empty.
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/summarize_batch40.py` | all | NEW | Per-set medians over the three repeats, stall flag, speed-ups, counts against Mash and minimap2 (wall and CPU). |
+| `evaluation/results/batch40/` | all | NEW | Raw files from Aqua, the summaries of `summarize_batch40.py` and `summarize_batch39.py`, README. |
+
+Results (one thread; per-set median over 3 repeats, then median over the 41 sets):
+- Whole run at 500 masks: ref 66.4 s, fast 37.5 s, bitmap 2.90 s, sa 2.06 s; Mash k=12 (500 hashes) 10.7 s; minimap2 3.75 s.
+  At 100: ref 13.9 s, fast 7.8 s, bitmap 0.70 s, sa 1.33 s; Mash 3.57 s. Peak memory 38 MB at 500 and 21 MB at 100 for every
+  LexicHash version; Mash 15 MB; minimap2 148 MB.
+- Speed-up over ref per set, median (range): at 500, sa 32.6 (27.6-35.0), bitmap 22.8 (21.1-23.6), fast 1.8; at 100, bitmap 19.5
+  (CPU 19.8, 18.7-21.0), sa 10.3 (9.9-10.7). Sandbox (batch 38): 34.1, 25.1; 21.1, 9.7.
+- sa is faster than Mash and than minimap2 on 41 of 41 sets at both mask counts; bitmap at 500 beats Mash on 41 and minimap2 on 38
+  (not NCTC4174, NCTC4444, NCTC4672); at 100 bitmap beats both on 41 by CPU time (40 by wall time, one stalled set).
+- Crossover (short job): bitmap faster at 100 and 200 masks, sa faster at 300, 400, 500 on 41 of 41 sets; lines cross at a median
+  of 266 masks (246-276) against 309 (284-327) in the sandbox. Per read: 234-278 for random, biased and real sequence of 5-100 kb;
+  about 1 for a homopolymer; 4-5 for an exact tandem repeat.
+- Scaling slopes (search per mask, 1-100 kb): ref and fast 0.86-1.08, bitmap 0.85-0.98 (0.55 for the tandem repeat with 1 %
+  substitutions), sa 0.10-0.25; index build 0.98-0.99 (bitmap), 1.07-1.13 (sa). Homopolymer at 100 kb: ref 11.5 ms, bitmap 10.7 ms,
+  sa 1.6 us per mask. Random reads: survivors at depths 0-3 equal (L - 14)/4^(j+1); depth reached 4.7 (1 kb) to 8.05 (100 kb).
+- The sandbox conclusions all hold; the absolute times are about 35 % longer per core on these nodes, and the crossover is earlier.

@@ -1,0 +1,5 @@
+masks,impl,n,wall_faster_than_mash,wall_faster_than_minimap2,cpu_faster_than_mash,cpu_faster_than_minimap2
+100,bitmap,41,40,40,41,41
+100,sa,41,41,41,41,41
+500,bitmap,41,41,38,41,38
+500,sa,41,41,41,41,41

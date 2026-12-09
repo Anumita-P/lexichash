@@ -1,0 +1,2 @@
+checked 84000 (sequence, mask) pairs; 39632 with two or more tied candidates; 560 with no candidate (not passed to the sketch)
+ALL PASS
