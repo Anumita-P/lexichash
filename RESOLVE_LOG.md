@@ -851,3 +851,43 @@ Abouelhoda et al. 2004, Na et al. 2003, Baeza-Yates and Gonnet 1992.
 Not yet in the LaTeX: seven rewordings laid as suggestions in the manuscript doc (abstract speed sentence; last contribution; Section 3.5
 "no speed claim" sentence, cluster sentence and provisional-timing sentence; limitations "Speed"; open items). They go into the LaTeX
 once accepted.
+
+## Batch 41 - the original authors' top-x rule against our scores (branch `seed-paper-experiments`, 9 Dec 2026)
+Why: the LexicHash supplement (Section B, "Details of the comparison to strobemers", read from the PDF the user supplied) scores a
+pair by the average of its x largest match lengths, x = 2, 3, 4, 8 for 100, 200, 500, 1,000 masks, to damp spurious matches from
+short repeats. Our scores extend that idea, so the paper must compare against it (open item U18).
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/supp_topx.py` | all | NEW | Same runs as the baseline table (C++, mask seeds 1-3, no rc, 100 and 500 masks, alpha 5; pools pipeline_a5 and all_pairs; theta 0.2) scored with `scorer_ablation.apply_scorers` unchanged, its scorer lists narrowed to max-y, mean of top 2/3/4/8/100 and exp-decay (0.1, top 100). Run with the sketch-speed binary through a wrapper adding `--sketch_impl sa` (byte-identical sketches). |
+| `evaluation/supp_topx_summary.py` | all | NEW | Means per set over seeds, paired differences against the authors' rule (top 2 at 100 masks, top 4 at 500) with bootstrap 95 % intervals over sets (5,000, seed 0), and a check of max-y, mean of top 100 and exp-decay against the earlier per-set results. |
+| `evaluation/results/batch41/` | all | NEW | 41 per-set CSVs, `per_dataset.csv`, `summary.md`. |
+
+Check: all 492 reused values (246 at 500 masks against `results/nctc41_aqua/runs`, 246 at 100 against
+`results/baselines/lexichash_100masks`) agree to within 3.3e-16.
+
+Result, mean AUPRC (alpha-5 pool / all pairs):
+- 500 masks: max-y 0.776 / 0.799; authors' rule (top 4) 0.864 / 0.900; top 8 0.889 / 0.929; mean of top 100 0.914 / 0.939;
+  exp-decay 0.899 / 0.941. Ours minus the rule: mean of top 100 +0.051 (+0.044 to +0.058, 41 of 41) / +0.039 (+0.027 to +0.050,
+  36 of 41); exp-decay +0.035 (+0.030 to +0.041, 41 of 41) / +0.041 (+0.035 to +0.047, 41 of 41). The rule minus max-y +0.088 /
+  +0.101 (41 of 41).
+- 100 masks: max-y 0.691 / 0.716; authors' rule (top 2) 0.749 / 0.793; exp-decay 0.796 / 0.853 (+0.047 and +0.061, 41 of 41);
+  mean of top 100 0.770 / 0.612 (+0.021, 32 of 41 / -0.181, 0 of 41: at 100 masks it averages every mask).
+- Reading: 64 % (mean of top 100) to 72 % (exp-decay) of the gain over max-y in the pool at 500 masks is already given by the
+  authors' averaging of a few top matches; using many more adds the rest, on every data set.
+
+## Manuscript - dedicated-node timings and the authors' top-x rule (branch `seed-paper-experiments`, 9 Dec 2026)
+Sources: `sketch-speed` RESOLVE_LOG batch 40 (results) and `evaluation/results/batch40` there; batch 41 above.
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `manuscript/main.tex` | L88 | EDIT | Methods, timing: the shared-machine sentence and its flag replaced by the cluster nodes (Xeon Gold 6248, whole node, g++ 13.3.0, official Mash and minimap2 binaries), three repeats on three nodes, per-set medians absorbing 6 of 1,353 file-system stalls; shared machine gave the same conclusions. |
+| `manuscript/main.tex` | L143-L144 | NEW | Results 3.1, "Against the original authors' averaging": the supplement's top-x rule (Section B) on the same runs, with the batch 41 numbers. |
+| `manuscript/main.tex` | L242 (now L244) | EDIT | 3.5: the `fast` paragraph's "It has not been timed on a cluster" replaced by its cluster speed-up (1.8 times). |
+| `manuscript/main.tex` | L244, L246, L248 (now) | EDIT | 3.5: "Faster sketching with identical output", "Scaling with read length" and "Choosing between the two versions" rewritten with the cluster numbers (were sandbox numbers marked provisional, with flags); sandbox figures kept as a comparison. The 300-mask rule was checked per set: it picks the faster version on every set on the cluster and is at most 0.098 s (8 %) slower on the sandbox, at 300 masks only. |
+| `manuscript/main.pdf` | - | REBUILT | |
+
+Manuscript doc: the same four paragraphs and the new 3.1 paragraph edited directly; five stale suggestion cards withdrawn and three laid
+again with the cluster numbers (abstract speed sentence, limitations "Speed", open items); two new cards (abstract: "averaging the
+4 longest, as the original supplement did, gives 0.864"; contribution 1: "extending the original authors' average of the top 2 to
+8 matches, evaluated against that rule"). Not yet in the LaTeX: the cards, until accepted.
