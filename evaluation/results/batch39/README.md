@@ -11,7 +11,7 @@ After MAX_K bases every start left in the range has the same key and length MAX_
 - `tests/test_sketch_impl.py` (synthetic end-to-end, sa and bitmap): ALL PASS.
 - `sa_new_vs_old.csv`: new sa vs batch 38 sa on the 41 NCTC sets, 500 masks, with and without reverse complements: 82 of 82
   byte-identical (sketches.txt and pairwise_results.txt).
-- `identical_ref_nctc41.csv`: new sa and bitmap vs ref directly, same 82 runs (see the row counts there).
+- `identical_ref_nctc41.csv`: new sa and bitmap vs ref directly, same 82 runs : 164 of 164 byte-identical (82 sa, 82 bitmap).
 
 ## 2. Scaling with read length (`evaluation/bench_sketch_scaling.cpp`)
 Sketch of one strand only (index build and per-mask search, steady_clock), 100 random cyclic masks, read lengths 1k-100k, six read

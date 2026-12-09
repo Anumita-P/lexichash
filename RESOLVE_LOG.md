@@ -711,7 +711,7 @@ O(n log n) index, with an avoidable O(n) final scan in sa on homopolymers. This 
 | `evaluation/results/batch39/` | all | NEW | Results and README. |
 
 Identity: `tests/test_sketch_impl.py` (synthetic end-to-end, sa and bitmap) ALL PASS; new sa vs batch 38 sa on 41 NCTC sets x (no rc,
-rc), 500 masks: 82 of 82 byte-identical; IDENTITY_VS_REF.
+rc), 500 masks: 82 of 82 byte-identical; new sa and bitmap vs ref directly, same 41 sets x (no rc, rc), 500 masks (`evaluation/results/batch39/identical_ref_nctc41.csv`): 164 of 164 byte-identical (sa 82, bitmap 82; both files).
 
 Scaling (sandbox, three repeats, medians; slope = log-log slope of search time per mask against read length, 1k-100k):
 - ref and fast: slopes 0.90-1.14 for every read kind (linear in n, as predicted).
