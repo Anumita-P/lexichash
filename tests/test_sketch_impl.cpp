@@ -2,7 +2,8 @@
 //   batch 32: get_candidate_locs_fast must return exactly what get_candidate_locs returns (candidate start positions in the same
 //             order AND n_matching), and lexicographic_first_fast the same 64-bit sketch as lexicographic_first;
 //   batch 38: get_candidate_locs_bitmap the same candidates and n_matching, lexicographic_first_bitmap the same sketch;
-//             lexicographic_first_sa (suffix-array descent) the same sketch.
+//             lexicographic_first_sa (suffix-array descent) the same sketch;
+//   batch 39: sa_descend the same start as the reference, and the same start as the old minimum-start scan.
 //
 //   g++ -std=c++17 -fopenmp -O2 tests/test_sketch_impl.cpp -o /tmp/test_sketch_impl -lz && /tmp/test_sketch_impl
 #define main lexichash_main_unused
@@ -21,6 +22,51 @@ static void fail(const string &what, const vector<int> &seq, const vector<int> &
         cout << x;
     cout << endl;
     exit(1);
+}
+
+// batch 39: the walk as it was before (minimum start found by scanning the final range), kept here only to compare
+static int sa_descend_scan_min(const SAReadIndex &R, const vector<int> &mask)
+{
+    int lo = 0, hi = R.n;
+    for (int j = 0; j < MAX_K && hi - lo > 1; ++j)
+    {
+        if (R.len[lo] == j)
+            ++lo;
+        int bnd[5];
+        bnd[0] = lo;
+        bnd[4] = hi;
+        int t = lo;
+        for (int c = 0; c < 4; ++c)
+        {
+            while (t < hi && code_at(R.key[t], j) == c)
+                ++t;
+            bnd[c + 1] = t;
+        }
+        int best = 4, bc = -1;
+        for (int c = 0; c < 4; ++c)
+            if (bnd[c + 1] > bnd[c])
+            {
+                int r = base_rank(c, mask[j]);
+                if (r < best)
+                {
+                    best = r;
+                    bc = c;
+                }
+            }
+        lo = bnd[bc];
+        hi = bnd[bc + 1];
+    }
+    int s = R.start[lo];
+    for (int t = lo + 1; t < hi; ++t)
+    {
+        if (R.len[t] != MAX_K || R.key[t] != R.key[lo]) // the claim behind batch 39: all ties are full-length, equal keys
+        {
+            cout << "FAIL: tie with a short or different entry" << endl;
+            exit(1);
+        }
+        s = min(s, R.start[t]);
+    }
+    return s;
 }
 
 static void compare(const vector<int> &seq, const vector<int> &mask, CandWorkspace &w)
@@ -57,6 +103,14 @@ static void compare(const vector<int> &seq, const vector<int> &mask, CandWorkspa
         fail("bitmap sketch differs", seq, mask);
     if (ref != lexicographic_first_sa(seq, si, mask))
         fail("sa sketch differs", seq, mask);
+    // batch 39: the suffix-array walk must choose the same START as the reference, not only a start with the same sketch
+    // (tied starts share their MAX_K bases, so the sketch alone cannot tell which tied start was chosen)
+    vector<int> rc_copy = ref_cands;
+    int ref_start = extend_candidates(seq, mask, rc_copy, ref_nm);
+    if (ref_start != sa_descend(si, mask))
+        fail("sa start differs", seq, mask);
+    if (sa_descend(si, mask) != sa_descend_scan_min(si, mask))
+        fail("sa start differs from the old minimum-start scan", seq, mask);
 }
 
 static int preferred(const vector<int> &mask, int j) { return preferred_base(mask[j]); }

@@ -695,3 +695,39 @@ range): bitmap 25.1 (18.0-28.0) at 500 and 21.1 (16.1-24.1) at 100; sa 34.1 (24.
 index is built once per read, so its cost barely grows with masks (about 1 ms per extra mask per set); the bitmap cost grows with
 masks; they cross between 100 and 500 masks. Bitmap and sa are faster than Mash and minimap2 on 41 of 41 sets at both sizes. Peak
 memory is unchanged (median 41 MB at 500 masks for all four; Mash 17 MB, minimap2 150 MB). The default stays `ref`.
+
+## Batch 39 - suffix-array tie fix, scaling with read length, bitmap / suffix-array crossover (branch `sketch-speed`, 9 Dec 2026)
+Follows the complexity analysis of 9 Dec (derived from the code): it predicted O(n) per mask for ref and fast, O((n/64) log n) for
+the bitmap first phase but the reference's O(nK) tie-break on repetitive reads, and O(log^2 n) per mask for sa after an
+O(n log n) index, with an avoidable O(n) final scan in sa on homopolymers. This batch removes that scan and tests the predictions.
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `mycode/lexic_hash.cpp` | L724-L728 (end of `sa_descend`) | EDIT | The scan of the final range for the smallest start is replaced by `return R.start[lo]`. Why it is the same: an entry of length j < MAX_K is skipped at depth j while two or more are left, and the walk stops once one is left, so every tie after MAX_K bases has length MAX_K and the same key; the sort key `(key, len << 24 \| start)` then orders the ties by start. Removes the O(n) worst case (homopolymer). Output unchanged (below). |
+| `tests/test_sketch_impl.cpp` | L5-L6, L27-L71, L106-L113 | EDIT | `sa_descend_scan_min` (the old walk, kept only in the test; it also fails if a tie is shorter than MAX_K or has another key). `compare` now checks that `sa_descend` returns the same START as the reference's `extend_candidates` (the sketch alone cannot tell tied starts apart) and as the old scan. 84,000 pairs: ALL PASS. |
+| `evaluation/bench_sketch_scaling.cpp` | all | NEW | Sketch-only benchmark: index build and per-mask search per implementation, one thread, steady_clock; read lengths 1k-100k; six read kinds (random, biased, real read prefixes, exact 7-base tandem repeat, the same with 1% substitutions, homopolymer); 100 random cyclic masks; every sketch checked against ref before timing; also ref's survivors per depth and the candidates handed to `extend_candidates`. |
+| `evaluation/time_sketch_impls.py` | L13, L39-L40 (`--mash`, `--minimap2` now optional), L45-L46, L52, L71-L78, L84-L89 | EDIT | `--skip-baselines` (LexicHash only); new column `sketch_ms`, the program's own "Sketching took" time. |
+| `evaluation/summarize_batch39.py` | all | NEW | Medians, log-log slopes and crossovers from the batch 39 CSVs (reproduces the summary files exactly). |
+| `evaluation/results/batch39/` | all | NEW | Results and README. |
+
+Identity: `tests/test_sketch_impl.py` (synthetic end-to-end, sa and bitmap) ALL PASS; new sa vs batch 38 sa on 41 NCTC sets x (no rc,
+rc), 500 masks: 82 of 82 byte-identical; IDENTITY_VS_REF.
+
+Scaling (sandbox, three repeats, medians; slope = log-log slope of search time per mask against read length, 1k-100k):
+- ref and fast: slopes 0.90-1.14 for every read kind (linear in n, as predicted).
+- bitmap: slopes 0.84-0.98 (0.58 for the tandem repeat with 1% substitutions): its first phase is linear in n with a 64-fold
+  smaller constant. On a homopolymer it is no faster than ref (7.1 ms vs 7.8 ms per mask at 100k): every start is handed to the
+  reference tie-break, which runs to depth 32, as predicted (O(nK) worst case not improved).
+- sa: search slopes 0.13-0.33 (sublinear); 1.5 us per mask at 100k on random reads and 1.7 us on a homopolymer (vs ref 657 us and
+  7.8 ms). Index build slopes 1.09-1.14 for sa (n log n), 0.95-1.02 for bitmap (n).
+- Random reads: ref's survivors at depths 0-3 equal (n - 14) / 4^(j+1) (ratio 1.00 at every length); depth reached grows from 4.7
+  (1k) to 8.0 (100k), log4(100k) = 8.3; about 1.6 candidates on average go to the tie-break. The random-sequence model of the
+  analysis holds on random and real read prefixes alike (real: 1.9-2.0 candidates).
+- Crossover per read (masks above which sa build + search is cheaper than bitmap): about 280-440 for random, biased and real reads of
+  5k-100k; 3-7 for an exact tandem repeat; about 1 for a homopolymer.
+
+Crossover on the 41 NCTC sets (whole run, 100-500 masks, three repeats, medians; wall time bitmap / sa): 100 masks 0.45 / 0.97 s;
+200 0.79 / 1.07 s; 300 1.16 / 1.16 s (sa faster on 14 of 41 sets); 400 1.50 / 1.28 s (41 of 41); 500 1.86 / 1.39 s (41 of 41).
+Straight lines of the program's own sketch time against masks cross at a median of 309 masks (range 284-327 over sets): bitmap
+3.1 ms per extra mask per set, sa 0.6 ms, sa's fixed cost (index builds) about 0.8 s per set. This agrees with the per-read
+crossover above. Peak memory unchanged (41 MB at 500 masks). Repeat spread: median max/min wall 1.09.

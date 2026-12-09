@@ -721,11 +721,11 @@ int sa_descend(const SAReadIndex &R, const vector<int> &mask) // returns the cho
         lo = bnd[bc];
         hi = bnd[bc + 1];
     }
-    // ties left after MAX_K bases are identical over MAX_K bases; return the smallest start (as the reference does)
-    int s = R.start[lo];
-    for (int t = lo + 1; t < hi; ++t)
-        s = min(s, R.start[t]);
-    return s;
+    // Ties left after MAX_K bases are identical over MAX_K bases, and every one of them has len == MAX_K: an entry of length
+    // j < MAX_K is skipped at depth j while two or more entries are left (above), and the walk stops once one is left. Equal
+    // keys with equal lengths are sorted by start (sort key (len << 24) | start), so start[lo] is the smallest start, which is
+    // the one the reference returns. (batch 39: replaces a scan of [lo, hi) that cost O(n) on a homopolymer.)
+    return R.start[lo];
 }
 
 uint64_t lexicographic_first_sa(const vector<int> &seq, const SAReadIndex &R, const vector<int> &mask)
