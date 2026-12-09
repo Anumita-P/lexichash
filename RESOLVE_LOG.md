@@ -814,3 +814,19 @@ Result in one line: the gap is mostly anchor agreement (62-97 % per seed); it co
   41 NCTC sets; one thread, 500 masks: 48.9 s reference, 1.93 s bitmap, 1.43 s suffix array, Mash 6.64 s, minimap2 2.80 s), with a
   flag to repeat the timings. Code, tests and results are on branch `sketch-speed` (commits 9c2038d, 18414d3, 2d939a1; its RESOLVE_LOG,
   batch 38). Abstract left unchanged until the timings are repeated.
+
+## Batch 31 (completion) - E4 tolerant match on all 41 NCTC sets (branch `seed-paper-experiments`, 9 Dec 2026)
+The last Aqua jobs of batch 31 finished (pulled 9 Dec 15:24, `lh_results_20261209_1524.tar.gz`). All 41 `<set>_summary.csv` files
+were checked: 33 rows each, the same header and the same (pool, scorer, variant) rows in all 41, no missing values; the 15 sets
+pulled earlier are byte-identical to before.
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/results/batch31/e4_nctc/NCTC*.csv`, `NCTC*_summary.csv` | all | NEW | The 26 remaining sets (per-pair scores and summaries). |
+| `evaluation/results/batch31/e4_nctc/e4_nctc_summary.md` | all | REGENERATED | `evaluation/e4_nctc_summary.py` over 41 sets. |
+| `manuscript/main.tex` | L297 | EDIT | E4 sentence now on all 41 sets; flag removed. Old: "On 15 of the 41 NCTC sets (the rest are running), with a minimum continuation of 8, the gain is +0.008 for both decays and +0.021 for the count of y >= 14 over all pairs, and +0.001 to +0.009 in the alpha=5 pool." New: "On all 41 NCTC sets, with a minimum continuation of 8, the gain over all pairs is +0.009 for both decays and +0.025 for the count of y >= 14 (positive on 41 of 41 sets for each), and +0.001 to +0.011 in the alpha=5 pool (positive on 41 of 41 sets for the top-100 decay and the count, 39 of 41 for the all-masks decay)." |
+| `manuscript/main.pdf` | - | REBUILT | |
+
+41-set means (minimum continuation 8, gain over exact, all pairs / alpha-5 pool): count y>=14 +0.0254 / +0.0114; all-masks decay
++0.0090 / +0.0013; top-100 decay +0.0093 / +0.0053; max y -0.0069 / +0.0024 (positive on 10 and 19 of 41 sets). Without a minimum
+continuation the count gains +0.0383 over all pairs. The 15-set conclusions hold.
