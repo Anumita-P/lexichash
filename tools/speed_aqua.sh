@@ -8,7 +8,7 @@
 #   bash speed_aqua.sh status            your jobs and the result files so far
 #   bash speed_aqua.sh pull              copy ~/lh_speed_results to the Mac as lh_speed_results_<date>.tar.gz in the repository folder
 # Get this script without changing branch:
-#   git -C ~/lexichash fetch origin sketch-speed && git -C ~/lexichash show origin/sketch-speed:tools/speed_aqua.sh > /tmp/speed_aqua.sh
+#   git -C ~/lexichash fetch origin +sketch-speed:refs/remotes/origin/sketch-speed && git -C ~/lexichash show origin/sketch-speed:tools/speed_aqua.sh > /tmp/speed_aqua.sh
 set -euo pipefail
 AQUA_USER="${AQUA_USER:-be22b004}"; AQUA_HOST="${AQUA_HOST:-aqua.iitm.ac.in}"; AQUA_PORT="${AQUA_PORT:-40826}"
 REPO="${REPO:-$HOME/lexichash}"; CACHE="${CACHE:-$HOME/lh_speed_cache}"
@@ -27,7 +27,7 @@ if ! nc -z -G 8 "$AQUA_HOST" "$AQUA_PORT" >/dev/null 2>&1 && ! nc -z -w 8 "$AQUA
 fi
 
 if [ "$CMD" = push ]; then   # everything that needs the network happens on the Mac, before connecting
-  git -C "$REPO" fetch -q origin sketch-speed
+  git -C "$REPO" fetch -q origin +sketch-speed:refs/remotes/origin/sketch-speed
   COMMIT="$(git -C "$REPO" rev-parse origin/sketch-speed)"
   CODE="$(mktemp -d)/lh_speed_code.tar.gz"
   git -C "$REPO" archive --format=tar.gz -o "$CODE" origin/sketch-speed hpc mycode/lexic_hash.cpp tests/test_sketch_impl.cpp \

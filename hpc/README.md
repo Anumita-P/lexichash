@@ -150,7 +150,7 @@ which are not auto-deleted, but clean up large files (`~/ecoli_data/*.fasta`, `*
 Kept apart from everything above: code in `~/lexichash_speed`, results in `~/lh_speed_results`, logs in `~/lh_speed_logs`, Mash and
 minimap2 in `~/lh_speed_tools`; only the FASTA in `~/sjs` is shared (read only). From the Mac (VPN on), without changing branch:
 
-    git -C ~/lexichash fetch origin sketch-speed && git -C ~/lexichash show origin/sketch-speed:tools/speed_aqua.sh > /tmp/speed_aqua.sh
+    git -C ~/lexichash fetch origin +sketch-speed:refs/remotes/origin/sketch-speed && git -C ~/lexichash show origin/sketch-speed:tools/speed_aqua.sh > /tmp/speed_aqua.sh
     bash /tmp/speed_aqua.sh push            # code + official Mash 2.3 / minimap2 2.31 binaries, then a dry run of the submission
     bash /tmp/speed_aqua.sh submit          # four jobs, each on a whole node, every program on one thread
     bash /tmp/speed_aqua.sh status

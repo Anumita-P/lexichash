@@ -743,7 +743,7 @@ The batch 38 sandbox runs used Mash 2.3 from the same release and minimap2 2.31-
 | `hpc/job_speed.sh` | all | NEW | One part per job (whole node, one thread per program): `short` = unit test (`tests/test_sketch_impl.cpp`; no timings unless ALL PASS), scaling benchmark x REPS, crossover 100-500 masks x REPS; `fullN` = repeat N of the batch 38 table (ref, fast, bitmap, sa at 100/500 masks, Mash k=12, minimap2). Writes `machine_<part>.txt` (host, lscpu, compiler, tool versions, code commit). Resumable. |
 | `hpc/submit_speed.sh` | all | NEW | Submits the parts with `--exclusive` (40 cores, 180 GB, queue small40) through `hpc/submit.sh`; skips parts that are done or still queued; DRY_RUN=1 supported. |
 | `hpc/setup_speed_tools.sh` | all | NEW | Checks the sha256 of the two tarballs and unpacks them into `~/lh_speed_tools`. |
-| `tools/speed_aqua.sh` | all | NEW | Mac side: `push` (git archive of origin/sketch-speed, tool download, setup, dry run), `submit`, `status`, `pull`. |
+| `tools/speed_aqua.sh` | all | NEW | Mac side: `push` (fetches sketch-speed with an explicit refspec, so it works in single-branch clones; git archive of origin/sketch-speed, tool download, setup, dry run), `submit`, `status`, `pull`. |
 | `hpc/README.md` | end | EDIT | Section "Sketch-speed timings". |
 
 Tested in the sandbox with `hpc/tests/fake_qsub.sh` (2 sets, 1 repeat, parts short and full1, release binaries of Mash and
