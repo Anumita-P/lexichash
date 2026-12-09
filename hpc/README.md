@@ -145,3 +145,17 @@ which are not auto-deleted, but clean up large files (`~/ecoli_data/*.fasta`, `*
 - The jobs compile `mycode/lexic_hash.cpp` on the compute node with `-march=native`; if a node lacks OpenMP or zlib headers the job
   stops with the compiler message in `~/lh_logs/<job>.err`.
 - `-v` variable values go through a small file in `~/lh_logs`, so spaces and commas in `LH_CMD` are safe; file names with spaces in paths are not.
+
+## Sketch-speed timings (batch 40, branch `sketch-speed`)
+Kept apart from everything above: code in `~/lexichash_speed`, results in `~/lh_speed_results`, logs in `~/lh_speed_logs`, Mash and
+minimap2 in `~/lh_speed_tools`; only the FASTA in `~/sjs` is shared (read only). From the Mac (VPN on), without changing branch:
+
+    git -C ~/lexichash fetch origin sketch-speed && git -C ~/lexichash show origin/sketch-speed:tools/speed_aqua.sh > /tmp/speed_aqua.sh
+    bash /tmp/speed_aqua.sh push            # code + official Mash 2.3 / minimap2 2.31 binaries, then a dry run of the submission
+    bash /tmp/speed_aqua.sh submit          # four jobs, each on a whole node, every program on one thread
+    bash /tmp/speed_aqua.sh status
+    bash /tmp/speed_aqua.sh pull            # lh_speed_results_<date>.tar.gz in ~/lexichash
+
+Jobs (`hpc/job_speed.sh`): `speed_short` = unit test, scaling benchmark x3, bitmap/sa crossover at 100-500 masks x3 (about 30 min in
+the sandbox); `speed_full1..3` = the batch 38 table (ref, fast, bitmap, sa at 100 and 500 masks, Mash k=12, minimap2 ava-pb) on the
+41 NCTC sets, one repeat per job (about 75 min each in the sandbox). Finished parts are not submitted again.

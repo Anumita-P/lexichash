@@ -731,3 +731,20 @@ Crossover on the 41 NCTC sets (whole run, 100-500 masks, three repeats, medians;
 Straight lines of the program's own sketch time against masks cross at a median of 309 masks (range 284-327 over sets): bitmap
 3.1 ms per extra mask per set, sa 0.6 ms, sa's fixed cost (index builds) about 0.8 s per set. This agrees with the per-read
 crossover above. Peak memory unchanged (41 MB at 500 masks). Repeat spread: median max/min wall 1.09.
+
+## Batch 40 - scripts for the sketch-speed timings on Aqua (branch `sketch-speed`, 9 Dec 2026)
+Why: the batch 38 and 39 timings ran in a shared 2-core sandbox; they are to be repeated on dedicated Aqua nodes. Kept separate from
+the other Aqua work (own code, results, log and tool folders). Aqua cannot reach GitHub, so the Mac downloads the official Mash 2.3
+(`mash-Linux64-v2.3.tar`) and minimap2 2.31 (`minimap2-2.31_x64-linux.tar.bz2`) Linux binaries; their sha256 is checked on Aqua.
+The batch 38 sandbox runs used Mash 2.3 from the same release and minimap2 2.31-r1302 built from source.
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `hpc/job_speed.sh` | all | NEW | One part per job (whole node, one thread per program): `short` = unit test (`tests/test_sketch_impl.cpp`; no timings unless ALL PASS), scaling benchmark x REPS, crossover 100-500 masks x REPS; `fullN` = repeat N of the batch 38 table (ref, fast, bitmap, sa at 100/500 masks, Mash k=12, minimap2). Writes `machine_<part>.txt` (host, lscpu, compiler, tool versions, code commit). Resumable. |
+| `hpc/submit_speed.sh` | all | NEW | Submits the parts with `--exclusive` (40 cores, 180 GB, queue small40) through `hpc/submit.sh`; skips parts that are done or still queued; DRY_RUN=1 supported. |
+| `hpc/setup_speed_tools.sh` | all | NEW | Checks the sha256 of the two tarballs and unpacks them into `~/lh_speed_tools`. |
+| `tools/speed_aqua.sh` | all | NEW | Mac side: `push` (git archive of origin/sketch-speed, tool download, setup, dry run), `submit`, `status`, `pull`. |
+| `hpc/README.md` | end | EDIT | Section "Sketch-speed timings". |
+
+Tested in the sandbox with `hpc/tests/fake_qsub.sh` (2 sets, 1 repeat, parts short and full1, release binaries of Mash and
+minimap2): both parts ran to the end, unit test ALL PASS, all result files written, a second submission skipped both parts.
