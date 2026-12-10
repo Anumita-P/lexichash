@@ -911,3 +911,23 @@ cluster, so they were done before the Aqua shutdown of 17 Dec on the sandbox (tw
   LexicHash scores beat Mash default k=21 (1,000 hashes) on 6/6 Nanopore sets (+0.019, +0.024).
 - Checks: LexicHash means recomputed from the summaries match Table `tab:real` (0.992, 0.935) and the held-out values (0.995,
   0.939); minimap2 score is `theta_est`, as on NCTC.
+
+## Batch 43 - bacterial simulations at depth 1 (branch `seed-paper-experiments`, 10 Dec 2026)
+
+Why: P. falciparum could only be simulated at depth 1 and the bacteria at depth 3, so genome and depth were confounded (batch
+26). Run on Aqua before the 17 Dec shutdown: `hpc/submit_simulate.sh --genomes ~/sim_genomes_bact --depth 1 --alphas "5 10 20"
+--out-dir sim_rc_depth1 --walltime 12:00:00` (jobs 2722100-2722111, all finished); archive `lh_results_20261210_1629.tar.gz`.
+
+- `evaluation/results/sim_rc_depth1/per_set/` (new): 60 files, 12 sets (4 bacteria x simulation seeds 1-3), same layout as
+  `sim_rc/per_set` (reads and truth lists left out, as there).
+- `evaluation/compare_sim_depth.py` (new) and `evaluation/results/batch43/summary.md`, `summary_long.csv`: bacteria depth 3,
+  bacteria depth 1 and P. falciparum depth 1 side by side (mixed strands, strand-aware; all pairs and pools alpha 5/10/20).
+- `manuscript/main.tex`: Section 3.4, the sentence "Depth 1 against depth 3 is confounded with the genome; a depth-1 bacterial run
+  would separate them and is prepared but not run." replaced by the result; Methods "Simulated reads" now says depth 1 as a
+  control; Limitations "Reverse complements" bullet mentions the 12 depth-1 sets.
+- Result: depth-1 bacteria (about 370 reads, 0.64 true pairs per read; P. falciparum 0.62) score as at depth 3 over all pairs:
+  max y 0.621 vs 0.609, exp-decay 0.799 vs 0.798, all-masks decay 0.793 vs 0.790 (P. falciparum 0.082, 0.634, 0.689). Alpha-5
+  pool holds 92.0% of true pairs (depth 3: 86.3%; P. falciparum 46.4%). Strand-aware gain +0.433 vs +0.415 (exp-decay, all
+  pairs). So the P. falciparum gap is the genome, not the depth. Still confounded: genome composition with genome size (about
+  1,900 reads per P. falciparum set against 370).
+- Checks: the summary from the repo folders is identical to the one from the raw Aqua archive.
