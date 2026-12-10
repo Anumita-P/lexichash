@@ -891,3 +891,23 @@ Manuscript doc: the same four paragraphs and the new 3.1 paragraph edited direct
 again with the cluster numbers (abstract speed sentence, limitations "Speed", open items); two new cards (abstract: "averaging the
 4 longest, as the original supplement did, gives 0.864"; contribution 1: "extending the original authors' average of the top 2 to
 8 matches, evaluated against that rule"). Not yet in the LaTeX: the cards, until accepted.
+
+## Batch 42 - Mash and minimap2 on the real E. coli reads (branch `seed-paper-experiments`, 10 Dec 2026)
+
+Why: Section 3.6 compared LexicHash scores only with each other; the baselines had been run on NCTC alone. These runs need no
+cluster, so they were done before the Aqua shutdown of 17 Dec on the sandbox (two cores, one thread per run).
+
+- `evaluation/results/batch42/` (new): `run_baselines.sh` (runs evaluation/baseline_minimap2.py and baseline_mash.py per set,
+  official minimap2 2.31 and Mash 2.3 binaries), `runs/` (48 CSVs: 12 sets x mixed/fwd x 2 tools), `lexichash_summaries/` (the 12
+  LexicHash per-set summaries from the Aqua real-read run, copied so the comparison is reproducible), `summary.md`,
+  `baselines_all_pairs_long.csv`, README.
+- `evaluation/real_baselines_summary.py` (new): tables of mean AUPRC per read type (mixed: Mash canonical, minimap2 both strands,
+  LexicHash strand-aware; fwd copies in same-strand modes), per-set differences, run times.
+- `manuscript/main.tex`: Section 3.6, new paragraph after the alpha-pool paragraph and new Table `tab:realbase`; Limitations
+  bullet "Not better than Mash or minimap2", one sentence added for real reads.
+- Result (all pairs, theta >= 0.2): HiFi, the all-masks decay is within 0.003 of Mash k=12 (500) and minimap2 on every set
+  (0.992/0.995 against 0.993/0.996 and 0.993/0.996). Nanopore, Mash k=12 (500) beats the all-masks decay by 0.015 (6/6) and the
+  mean of the top 100 by 0.010 (6/6); minimap2 ava-ont (0.990/0.992) beats every LexicHash score by >= 0.036 on every set. Both
+  LexicHash scores beat Mash default k=21 (1,000 hashes) on 6/6 Nanopore sets (+0.019, +0.024).
+- Checks: LexicHash means recomputed from the summaries match Table `tab:real` (0.992, 0.935) and the held-out values (0.995,
+  0.939); minimap2 score is `theta_est`, as on NCTC.

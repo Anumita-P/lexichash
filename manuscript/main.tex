@@ -272,6 +272,28 @@ Strand-aware scoring gains $+0.282$ (HiFi) and $+0.427$ (Nanopore) AUPRC with ex
 
 The $\alpha=5$ pool is too small at this depth: the sets have about 6.5 true pairs per read, so the pool holds only 65.3\% (HiFi) and 58.5\% (Nanopore) of the true pairs and caps pool AUPRC at 0.59 to 0.66 (HiFi) and 0.57 to 0.58 (Nanopore). An $\alpha=10$ pool holds 99\% to 100\% (HiFi) and 95\% to 96\% (Nanopore) of the true pairs, and $\alpha=20$ about 100\%; with $\alpha=10$ the all-masks decay reaches 0.984 to 0.994 (HiFi) and 0.903 to 0.914 (Nanopore), close to its all-pairs values.
 
+The original Mash 2.3 and minimap2 2.31 were run on the same 12 sets (the 6 above and the 6 held-out sets), reads as sequenced, all pairs, with Mash on canonical $k$-mers and minimap2 keeping both strands (Table~\ref{tab:realbase}). On HiFi reads every method that counts more than the longest match is near the ceiling: the all-masks decay is within 0.003 of Mash $k=12$ (500 hashes) and of minimap2 on every set. On Nanopore reads both baselines are ahead: Mash $k=12$ with 500 hashes beats the all-masks decay by 0.015 (6 of 6 sets, 0.008 to 0.026) and the mean of the top 100 by 0.010 (6 of 6), and minimap2 \code{ava-ont} beats every LexicHash score by 0.036 or more on every set. Both LexicHash scores beat Mash at its default $k=21$ (1,000 hashes) on all 6 Nanopore sets ($+0.019$ and $+0.024$). As on NCTC, Mash's $k=12$ was chosen after seeing the results.
+
+\begin{table}[h]
+\centering
+\caption{Mean AUPRC on real \Ecoli\ reads against the original Mash and minimap2 (3 sets per column, all pairs, reads as sequenced; LexicHash at 500 masks, strand-aware).}
+\label{tab:realbase}
+\begin{tabular}{lcccc}
+\toprule
+Method & HiFi & HiFi held-out & Nanopore & Nanopore held-out \\
+\midrule
+LexicHash, max $y$ (original) & 0.469 & 0.558 & 0.670 & 0.684 \\
+LexicHash, mean of the top 100 & 0.791 & 0.818 & 0.941 & 0.945 \\
+LexicHash, exp-decay (0.02, all masks) & 0.992 & 0.995 & 0.935 & 0.939 \\
+Mash $k=12$, 500 hashes & 0.993 & 0.996 & 0.951 & 0.954 \\
+Mash $k=12$, 1,000 hashes & 0.994 & 0.996 & 0.957 & 0.961 \\
+Mash $k=21$ (default), 1,000 hashes & 0.994 & 0.996 & 0.917 & 0.920 \\
+minimap2 \code{ava-pb} & 0.993 & 0.996 & 0.981 & 0.983 \\
+minimap2 \code{ava-ont} & 0.992 & 0.995 & 0.990 & 0.992 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Base orders, mask construction and mask counts (41 NCTC data sets except where noted)}
 
 All 24 base orders instead of four cyclic ones change nothing. AUPRC of 24 orders minus cyclic, $\alpha=5$ pool (all pairs in brackets): mean of the top 100 $-0.0005$ (interval $-0.0024$ to $+0.0014$; better on 17 of 41), [$-0.0001$]; exponential decay $-0.0011$ ($-0.0032$ to $+0.0010$), [$-0.0009$]; max $y$ $-0.0034$ ($-0.0067$ to $+0.0001$; better on 11 of 41), [$-0.0033$]. The padding value for short substrings does not matter on these reads, so the cyclic default stays.
@@ -342,7 +364,7 @@ The gains hold for one read type and one kind of ground truth, and several parts
 \begin{itemize}
   \item \textbf{Read type.} The scoring tables use PacBio Sequel (CLR-type) reads. The HiFi and Nanopore results come from one organism (\Ecoli\ K-12), three windows per read type, one run each, with truth from mapping unique reads only.
   \item \textbf{Pool.} The $\alpha=5$ candidate pool holds 93.8\% of the true pairs on average (lowest 70.8\%). No score can recover a pair the prefix tree does not return.
-  \item \textbf{Not better than Mash or minimap2.} At 500 masks the best new score ties Mash $k=12$ (0.950 against 0.947; interval $-0.002$ to $+0.011$) and trails Mash with 1,000 hashes (0.963); minimap2 (0.990) beats every LexicHash setting on all 41 sets. The learned score (0.924 to 0.925, pool of $5n$ pairs) is a ceiling for these 25 summaries, not a method we recommend by default.
+  \item \textbf{Not better than Mash or minimap2.} At 500 masks the best new score ties Mash $k=12$ (0.950 against 0.947; interval $-0.002$ to $+0.011$) and trails Mash with 1,000 hashes (0.963); minimap2 (0.990) beats every LexicHash setting on all 41 sets. On real Nanopore reads Mash $k=12$ (500 hashes) and minimap2 beat every LexicHash score on all 6 sets; on HiFi reads all three are within 0.003. The learned score (0.924 to 0.925, pool of $5n$ pairs) is a ceiling for these 25 summaries, not a method we recommend by default.
   \item \textbf{Learned scorer.} Trained and tested on NCTC data only. Its transfer to other read types and pool sizes is untested.
   \item \textbf{Truth.} Overlap fraction of at least 0.2 from the Spectral Jaccard Similarity ground truth (no strand column) and from simulation; on NCTC the method rankings were rechecked at 0.1 and 0.3, but the scoring and real-read results were not. Real-read truth from mapping is used only for the HiFi and Nanopore sets.
   \item \textbf{Scales.} Scales up to 32 are made by capping a scale-32 sketch; scale 64 was tested on 8 data sets with 2 seeds. The $\alpha=5$ pool of every configuration comes from the scale-32 prefix tree.
