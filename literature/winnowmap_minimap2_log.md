@@ -15,11 +15,11 @@ Reading pass only. No experiments, parameters or retrieval algorithm are propose
 |---|---|---|
 | Jain, Rhie, Zhang, Chu, Walenz, Koren, Phillippy 2020, Winnowmap, Bioinformatics 36 (ISMB suppl.) | [Jain 2020](https://doi.org/10.1093/bioinformatics/btaa435) | [account] of the PMC full text and bioRxiv PDF. Sections 1-6, Lemmas 1-4, Definitions 1-2, Figs 4-5 and the results tables. No supplement found or read |
 | Winnowmap v1.0 code (tag v1.0) and current master (v2.x) | github.com/marbl/Winnowmap | [code], [doc] |
-| Li 2018, minimap2, Bioinformatics 34:3094 | [Li 2018](https://doi.org/10.1093/bioinformatics/bty191) | [text] from the LaTeX source in the minimap2 repository (`tex/minimap2.tex`), Methods and Discussion. **The supplement (bty191_suppl_data.pdf) was not read:** the fetch service returned a rate limit twice |
+| Li 2018, minimap2, Bioinformatics 34:3094 | [Li 2018](https://doi.org/10.1093/bioinformatics/bty191) | [text] from the LaTeX source in the minimap2 repository (`tex/minimap2.tex`), Methods and Discussion. **The supplement (bty191_suppl_data.pdf) was not read:** the fetch service returned a rate limit twice *[now read: Addendum 1, A7]* |
 | minimap2 current code, v2.31-r1302 (commit 9bbf994, 29 Nov 2026) | github.com/lh3/minimap2 | [code], [doc] (man page `minimap2.1`) |
 | Li 2021, New strategies to improve minimap2 alignment accuracy, Bioinformatics 37:4572 | [Li 2021](https://doi.org/10.1093/bioinformatics/btab705) | [text] from `tex/mm2-update.tex`, the whole of this short paper. Needed because it documents the paper-to-code changes |
 | Li 2016, minimap and miniasm, Bioinformatics 32:2103 | [Li 2016](https://doi.org/10.1093/bioinformatics/btw152) | [text] (arXiv 1512.01801), read earlier in this project. Used for indexing and the overhang rule |
-| Jain et al. 2022, Winnowmap2, Nature Methods | [Jain 2022](https://doi.org/10.1038/s41592-022-01457-8) (not read in full) | Not read; cited only as the source the v2 code and Li 2021 refer to |
+| Jain et al. 2022, Winnowmap2, Nature Methods | [Jain 2022](https://doi.org/10.1038/s41592-022-01457-8) (not read in full) | Not read; cited only as the source the v2 code and Li 2021 refer to *[now read: Addendum 1, A11]* |
 
 ## 1. Winnowmap (Jain et al. 2020)
 
@@ -30,10 +30,10 @@ Reading pass only. No experiments, parameters or retrieval algorithm are propose
    - Implementation, v1.0 `sketch.c` L70-90 `applyWeight` [code]:
      - x = murmur64(k-mer) / UINT64_MAX, a number in [0, 1];
      - the order value is −x, or −x^8 for a down-weighted k-mer; the smallest order wins.
-   - The smallest order is the largest x^{1/μ}. That is the Efraimidis-Spirakis key for weighted sampling, so a k-mer is the minimum of a set of distinct k-mers with probability μ(i)/Σμ: exactly Definition 2, with a hash standing in for randomness [derived]. The code comment says the idea came from Chum et al.'s min-hash with tf-idf weighting.
+   - The smallest order is the largest x^{1/μ}. That is the Efraimidis-Spirakis key for weighted sampling, so a k-mer is the minimum of a set of distinct k-mers with probability μ(i)/Σμ: exactly Definition 2, with a hash standing in for randomness [derived]. *[Qualified: Addendum 1, A1.]* The code comment says the idea came from Chum et al.'s min-hash with tf-idf weighting.
 3. **Membership test.** Membership in S is a 1-bit array of 2^26 bits filled through one hash (`minimap.h` L72; `index.c` L390-400; the code asserts |S| ≤ 500,000) [code].
    - It has false positives: a k-mer outside S can be down-weighted. With |S| = 62,114, about 0.09% of the bits are set (62,114 / 2^26, ignoring collisions) [derived].
-   - The same array is used when sketching both the reference (`index.c` L359, L467) and the query (`map.c` L70). Every sequence therefore sees the same order [code].
+   - The same array is used when sketching both the reference (`index.c` L359, L467) and the query (`map.c` L70). Every sequence therefore sees the same order [code]. *[Qualified: Addendum 1, A2.]*
 4. **Robust winnowing (Definition 1).** Slide a window of w consecutive k-mers and pick the minimum by the order.
    - On a tie, keep the previous window's minimizer if it is still in the window; otherwise take the rightmost minimum. [account] Definition 1.
    - In v1.0 `mm_sketch`, a new minimum is taken only on a strict `<`, and a rescan uses `>=`, which keeps the rightmost [code].
@@ -55,10 +55,10 @@ Reading pass only. No experiments, parameters or retrieval algorithm are propose
 - **Statement.** Lemma 1 part 5: with an ordinary order, two sequences that share a substring of length w + k − 1 share a minimizer. Lemma 4 part 2 extends this to the weighted order ("at least one minimizer of the same order"). [account] The account I read did not show the proof.
 - **Conditions** [derived from Definitions 1-2 and the code]:
   - **Exact shared substring.** The shared substring must be exact and at least w + k − 1 long: 68 bases at k = 19, w = 50; 64 at k = 15, w = 50; 24 for minimap2's map-ont default k = 15, w = 10. Raising w lengthens the exact match needed.
-  - **Same order for both sequences.** Both sequences must use the same order. They do, because the hash and the array of S are global. Bloom false positives change the order but not this.
+  - **Same order for both sequences.** Both sequences must use the same order. They do, because the hash and the array of S are global. Bloom false positives change the order but not this. *[Qualified: Addendum 1, A2.]*
   - **"Same order" is weaker than "same k-mer at the same position".** Robust winnowing breaks ties using the previous window, so a shared window can select different copies of a tied k-mer. Distinct k-mers that collide in the hash also tie. Since anchors are looked up by hash, a tie still yields an anchor.
 - **What it is about.** It concerns **shared substrings → a shared sampled seed**, i.e. sketch conservation. It does not concern candidate retrieval or final mapping sensitivity [derived]:
-  - A shared minimizer gives an anchor only if nothing filters the seed out. v1.0 has no occurrence filter (§1.5). The current v2 code has one (`mid_occ` = 5000), so in v2 the guarantee no longer carries over to retrieval for seeds that occur 5000 times or more.
+  - A shared minimizer gives an anchor only if nothing filters the seed out. v1.0 has no occurrence filter (§1.5). The current v2 code has one (`mid_occ` = 5000), so in v2 the guarantee no longer carries over to retrieval for seeds that occur 5000 times or more. *[Reworded and checked in code: Addendum 1, A5.]*
   - A mapping still needs at least `min_cnt` anchors chained above `min_chain_score` within the band (§2.3). One conserved minimizer is not enough.
   - Noisy reads rarely share exact 64-68 base substrings with the reference at every place. Sensitivity on CLR/ONT therefore rests on how many shorter exact matches happen to be sampled, which is statistical. The lemma does not cover it.
 
@@ -112,7 +112,7 @@ Reading pass only. No experiments, parameters or retrieval algorithm are propose
 
 - **Index.** Reference minimizers go into a hash table: key = minimizer hash, value = list of positions [text] Methods intro, tex L89-92. Indexing and seeding follow minimap [text] L100-101; [Li 2016](https://doi.org/10.1093/bioinformatics/btw152) Algorithms 1-4.
 - **The paper has no occurrence threshold.** Its only statement on repeats at this stage is the Discussion: "we can afford to skip highly repetitive seeds without affecting the final accuracy" (tex L707-708) [text]. The thresholds exist in the code and the man page only.
-- **`-f` (default 2e-4) is global over the index** [code] `index.c` `mm_idx_cal_max_occ`; `options.c` `mm_mapopt_update`.
+- **`-f` (default 2e-4) is global over the index** *[the threshold is data-dependent; and -f is in the 2018 supplement: Addendum 1, A3, A7]* [code] `index.c` `mm_idx_cal_max_occ`; `options.c` `mm_mapopt_update`.
   - The threshold is the (1 − f) quantile, plus 1, of the occurrence counts of *distinct* minimizers in the loaded index.
   - It is clamped to `-U` [10, 1e6] [doc] man L149-157.
   - `-f INT` sets the count directly.
@@ -124,7 +124,7 @@ Reading pass only. No experiments, parameters or retrieval algorithm are propose
   - Li 2021 §"Rescuing high-occurrence k-mers" [text] explains why it was added in v2.22: reads with few or no low-occurrence minimizers failed to chain, which Jain et al. had observed.
   - **Discrepancy with Li 2018's Discussion claim**, which later work found does not hold in highly repetitive regions.
   - **The ava presets set `occ_dist` = 0** (`options.c` L102, L110), so in read overlapping, frequent seeds above `mid_occ` are simply dropped [code].
-- **Bound on anchors** [derived from code]: with the cutoff, each retained query minimizer contributes fewer than `mid_occ` anchors. Anchors per query are therefore at most (number of query minimizers) × `mid_occ`.
+- **Bound on anchors** [derived from code]: with the cutoff, each retained query minimizer contributes fewer than `mid_occ` anchors. Anchors per query are therefore at most (number of query minimizers) × `mid_occ`. *[Narrowed: Addendum 1, A3.]*
 
 ### 2.2 Anchors
 
@@ -163,7 +163,7 @@ f(i) = max{ max_{i>j≥1} [ f(j) + α(j,i) − β(j,i) ], w_i }
   - The score is min(span, gap) minus a gap penalty: 0.8·0.01·k·|dd| + 0.5·log2(|dd| + 1), where dd is the diagonal difference, plus a skip term whose scale is 0 by default.
   - A predecessor is rejected if dd > bw (band), dq > max_dist_x, or dr = 0.
 - **Discrepancy:** the paper uses w̄ (average seed length), a coefficient of 0.01 and log2|l|. The code uses k, 0.8 × 0.01 and log2(|dd| + 1), and adds a band and a skip term.
-- **Worst-case cost** is O(N · `max_chain_iter`) per target and strand [derived].
+- **Worst-case cost** is O(N · `max_chain_iter`) per target and strand [derived]. *[Framing corrected: Addendum 1, A4; the 2018 rule: A7.]*
 
 **Other variants in the code:**
 - An RMQ chainer (`--rmq`, the minigraph algorithm, Li 2021 §"Aligning through longer INDELs") is used in the asm presets and for re-chaining. I did not read the minigraph paper, so I make no claim about its exactness.
@@ -203,9 +203,9 @@ Winnowmap's weighting belongs in the left column: it makes frequent seeds less l
 1. **Winnowmap masking.** The v1.0 paper and code have no occurrence cap. Current v2 code has `mid_occ` = 5000.
 2. **Winnowmap weight set.** The paper and the v1.0 README use a frequency above 1024. The current README uses the top 0.02% of distinct k-mers.
 3. **Winnowmap membership test.** The paper describes membership in S. The code uses a 1-bit, single-hash Bloom array with false positives, used identically on both sides, so the guarantee is unaffected.
-4. **minimap2 predecessor heuristic.** The paper has h = 50 iterations without improvement. The code has `max_chain_skip` 25 with its own skip rule, `max_chain_iter` 5000, an extra best-in-range candidate, and an RMQ option.
+4. *[Revised: Addendum 1, A7.]* **minimap2 predecessor heuristic.** The paper has h = 50 iterations without improvement. The code has `max_chain_skip` 25 with its own skip rule, `max_chain_iter` 5000, an extra best-in-range candidate, and an RMQ option.
 5. **minimap2 gap cost.** The paper uses 0.01·w̄·|l| + 0.5·log2|l|. The code uses 0.8·0.01·k·|dd| + 0.5·log2(|dd| + 1), with a band test and a skip term.
-6. **minimap2 occurrence thresholds.** They are absent from the paper and present in the code: `-f` 2e-4 global, `-U`, `--q-occ-frac`, and `-e` added in v2.22.
+6. *[Revised: Addendum 1, A7.]* **minimap2 occurrence thresholds.** They are absent from the paper and present in the code: `-f` 2e-4 global, `-U`, `--q-occ-frac`, and `-e` added in v2.22.
 7. **minimap2 Discussion vs later finding.** The claim that skipping repetitive seeds does not affect accuracy is contradicted by Li 2021's own account of mapping failures in highly repetitive regions.
 
 ## 4. LexicHash comparison (analysis only)
@@ -237,10 +237,10 @@ G1 is a statement about the collection score, not about truth. A guarantee at th
    - **Filtering large groups** (the `-f` analogue) keeps the sketch exact but drops pairs before scoring. G1-G3 then hold only over the filtered set.
 3. **What chaining would allow if selected positions were kept.**
    - The sketch output today has 500 values per row and no positions (`sketches.txt`).
-   - With positions, each mask where a pair matches gives an anchor (p_i, p_j, y), with y up to 32. That is at most m = 500 anchors per pair, so exact O(N²) chaining is at most 124,750 predecessor evaluations per candidate pair [derived].
+   - With positions, each mask where a pair matches gives an anchor (p_i, p_j, y), with y up to 32. That is at most m = 500 anchors per pair, so exact O(N²) chaining is at most 124,750 predecessor evaluations per candidate pair [derived]. *[Convention stated and wording corrected: Addendum 1, A6.]*
    - Anchors from different masks can repeat the same position (one suffix can be minimal under several masks), and they have variable length, unlike minimap2's fixed-k anchors.
    - Chaining works on pairs already in the pool. It can re-rank or filter them but cannot raise recall above the pool's own recall [derived].
-4. **Can positional consistency separate genuine overlaps from repeat-driven groups?**
+4. **Can positional consistency separate genuine overlaps from repeat-driven groups?** *[Extended: Addendum 1, A8.]*
    - Partly [derived]. For a genuine overlap, matched positions should keep p_i − p_j roughly constant, or p_i + p_j on the reverse strand (the minimap diagonal, Li 2016 §2.2.4), up to indel drift inside a band.
    - Matches spread over many copies of a repeat give inconsistent diagonals, so consistency would separate those.
    - **It would not separate** two non-overlapping reads that share one long repeat copy. Its matches are colinear too. minimap2 does not separate this case by chaining either: miniasm's overhang test does (Li 2016 Algorithm 5).
@@ -252,7 +252,7 @@ G1 is a statement about the collection score, not about truth. A guarantee at th
    - LexicHash's budget T caps pairs globally. minimap2's cutoff caps them per seed. Winnowmap v1.0 caps neither.
 6. **Which guarantees survive.**
    - **Survive:**
-     - G1-G3 survive any change made after the pool is formed (chaining, positional checks), because those do not touch which sightings are emitted.
+     - G1-G3 survive any change made after the pool is formed (chaining, positional checks), because those do not touch which sightings are emitted. *[Corrected: Addendum 1, A9.]*
      - A Winnowmap-style conservation property can survive a dataset-wide weight table that every row uses.
    - **Lost or changed:**
      - G1-G3 become statements about a filtered set under any group or seed filter.
@@ -276,7 +276,7 @@ G1 is a statement about the collection score, not about truth. A guarantee at th
 | Evaluated on | read-to-reference mapping, human chrX and centromere | mapping, splicing, overlap (overlap not in repeat-rich genomes, as far as I read) |
 | Overlap of reads | future work (§6) | ava presets; not evaluated on repeat-rich genomes in the text read |
 
-## 6. Unresolved questions for LexicHash
+## 6. Unresolved questions for LexicHash *[Reprioritised: Addendum 1, A10.]*
 
 1. Does LexicHash's analysis of what a per-mask match length means still hold under any position-sampling rule other than the lexicographic minimum? This is not checked.
 2. In the P. falciparum large groups, are the matched positions of a pair colinear, as one shared repeat copy would make them, or scattered, as many copies would? Batch 45 recorded neither.
@@ -285,7 +285,110 @@ G1 is a statement about the collection score, not about truth. A guarantee at th
 5. What do minimap2's supplement and the Winnowmap2 paper add on overlap or repeat evaluation? Neither has been read (supplement: rate limit; Winnowmap2: not attempted).
 6. For the batch 45 baselines, which minimap2 version and preset produced the P. falciparum truth, and so which of the thresholds in §2.1 shaped it?
 
+## Addendum 1 (12 Dec 2026, after review; version 2 of this log)
+
+The text above is left as written; each statement below corrects or qualifies the one marked there.
+
+**A1. Weighted order: a model, and a deterministic stand-in for it.**
+- Definition 2 is a probability distribution over orders. The conservation lemma is a deterministic property, given one fixed order and one winnowing convention shared by both sequences. These are two kinds of statement.
+- The v1.0 code does not sample from the distribution. It fixes one order through a finite hash: a deterministic pseudorandom approximation to it.
+- So numbers such as 8/57 are probabilities under the random-order model, i.e. what one expects over many windows if the hash values behave like independent uniforms. For a given window the outcome is fixed.
+- Weighting changes how likely a seed is to be selected. It does not ensure that unique sequence is selected in any window, and the lemma does not say it is.
+
+**A2. Bloom false positives: consistent order, changed sampling.**
+- The guarantee is a statement about consistency of the order. A false positive down-weights a k-mer, but that k-mer gets the same weight wherever it occurs, so the shared-order argument holds.
+- That does not mean the filter has no effect. False positives (about 0.09% of other k-mers at |S| = 62,114) down-weight extra k-mers, which can change density and which seeds are sampled. I have no measurement of the effect, and found none in the text I read.
+
+**A3. The minimap2 anchor bound, narrowed.**
+- **`-f` is a fraction, not a fixed count.** It means "ignore top FLOAT fraction of most frequent minimizers", per the man page (2018 and current). The count that results depends on the data: the quantile is over distinct minimizers of the loaded index, then clamped by `-U` (current code).
+- **What the bound is.** "Survivors × `mid_occ`" is a simplified upper bound per query, per index part, under a fixed occurrence cutoff, in the ava configuration (`occ_dist` = 0). Here survivors are the query minimizers left after `--q-occ-frac`.
+- **What it leaves out:**
+  - With a split index, each part has its own `mid_occ` and anchors add up over parts.
+  - With `-e` on (mapping presets), rescued seeds can have up to `max_max_occ` = 4095 occurrences, so the bound becomes max(`mid_occ`, 4095).
+  - The short-read path re-collects seeds with `max_occ`.
+- It is not a bound on the full overlap pipeline's work.
+
+**A4. Chaining: objective vs search.**
+- Eq. 1-2 of the paper define a scoring objective.
+- The current code is a more elaborate approximate search for high-scoring chains under a revised score (`comput_sc`: k-based gap cost, a band, a skip term). Its parts are the predecessor window, the skip rule, the extra best-in-range candidate, the band and the RMQ alternative.
+- It is not the paper's DP with one early-stop constant swapped for another.
+
+**A5. Winnowmap v2 occurrence filter, worded by evidence.**
+- **Statement.** The v2 implementation has an occurrence-filtering stage that can remove highly frequent minimizers from anchor generation. For seeds it removes, the conservation argument does not guarantee an anchor.
+- **Checked in the current code, not run** [code]:
+  - `mid_occ` = 5000 is set in `mm_mapopt_init` (`options.c` L19). No preset overrides it. Only a user `-f` fraction (`main.c` L276) or `--min-occ-floor` changes it.
+  - `max_occ` stays 0 (memset), so the second collection with a higher cap (`map.c` L391-410) does not run by default.
+  - Both seeding paths, standard and SV-aware/MCAS (`map.c` L363, L535), pass `mid_occ`. `collect_matches` skips minimizers with count ≥ that cap (L111).
+  - So a default run would skip every minimizer with 5000 or more index occurrences. A run with other options may not.
+- The Winnowmap2 paper's text (A11) does not mention this cutoff. The discrepancy is documented in code only; its supplement was not read.
+
+**A6. Positions: the convention, and anchor length.**
+- The figure of at most 500 anchors per pair assumes one observation per mask per strand-labelled pair: the row pairing that gives the grade, as grades are defined in `candidate_retrieval_log.md` §9.
+- Keeping both row pairings gives up to two per mask: 1000 per pair, and 499,500 exact-chaining evaluations.
+- Wording correction: "variable prefix-match lengths, unlike ordinary fixed-k minimizer matches; homopolymer-compressed minimizers (used by ava-pb) can themselves have variable genomic spans". The code stores each anchor's query span (`lchain.c` `comput_sc`, `q_span`).
+
+**A7. minimap2 supplement, now read.** `bty191_suppl_data.pdf`, 6 pages, is the man page of minimap2 2.9-r746 (15 March 2018) [text]. It contains no experiments. Findings:
+- **Occurrence filter at the paper's time.**
+  - `-f` default 0.0002 already existed, as did `--min-occ-floor` (100 in the asm presets).
+  - So the global, data-dependent cutoff was documented at publication, in the supplement, not the main text.
+  - Discrepancy 6 is revised: `-f` is in the supplement; `-U` (r1034), `--q-occ-frac` (r1105) and `-e` (v2.22) came later.
+- **Chain skipping.**
+  - `--max-chain-skip` defaulted to 50, described as exiting "the inner loop if it repeatedly sees seeds already on chains". The ava presets already used 25.
+  - So the paper's h = 50 is this option's default. But the paper describes a different stopping rule: no better score within h iterations.
+  - Discrepancy 4 is revised: the paper's text and its own supplement describe different rules. Today the default is 25 everywhere, and `--max-chain-iter` 5000 (absent in 2.9) caps the predecessors scanned.
+- **ava presets in 2018.**
+  - `-X` = `-DP --dual=no --no-long-join`, where `-P` retains all chains and sets no primary; `-p` and `-N` have no effect with `-X`. This confirms §2.4 for 2018.
+  - ava-pb: `-Hk19 -Xw5 -m100 -g10000 --max-chain-skip 25`. ava-ont: `-k15 -Xw5 -m100 -g10000 --max-chain-skip 25`.
+  - Bandwidth `-r` was 500. Current ava-ont sets 2000 (code), a change since 2018. I did not check whether current ava presets still set `-g` 10000.
+- **Multi-part index.** `-I` 4G; "mapping quality is incorrect given a multi-part index", consistent with the per-part threshold.
+- **Overlap in repeat-rich genomes.** The supplement does not evaluate it, so unresolved question 5 is closed for this source.
+
+**A8. What chaining can and cannot tell apart (extends §4.4).**
+
+| Pair type | Expected positional pattern | Can chaining distinguish it? |
+|---|---|---|
+| Genuine overlap | consistent diagonal, with indel drift | usually supports it |
+| Non-overlapping reads sharing one long repeat copy | can also give a consistent diagonal | not necessarily: the key counterexample |
+| Reads matching different copies of a repeat | several or inconsistent diagonals | potentially |
+
+- Chaining is evidence of colinearity, not proof of an overlap.
+- In LexicHash the observed position per mask is set by a global lexicographic minimum, not by where the overlap is. Even a genuine pair may give many observations outside the overlap, or no shared positional evidence.
+- This is now a central open question (A10), not an obvious next extension.
+
+**A9. G1-G3 after downstream filtering (corrects §4.6).**
+- **What survives.** Filtering after retrieval (chaining, positional checks) leaves the certificate for the original pool true.
+- **What does not follow.** It gives no exact top-T over the pairs that pass the filter. Suppose a certified pool member is rejected: the pair ranked T + 1, never retrieved, might have passed.
+- **What would be needed.** To claim exact top-T after filtering, the criterion must be part of the retrieval formulation, or certified separately.
+
+**A10. Unresolved questions, reprioritised.** Central:
+1. What dominates the large P. falciparum groups? Possibilities: several copies of repetitive sequence; genuine overlaps missing from the minimap2-based truth; chance or systematic prefix collisions; a mixture.
+2. Positional evidence: for true pairs, do selected suffixes fall inside the overlap? Are matched positions in the large groups colinear (one shared copy) or scattered (many copies)? This merges old questions 2 and 3.
+
+Then old 1 (match-length meaning under another sampling rule) and old 4 (group size vs frequency). For old 4: minimap2's statistic counts minimizer occurrences in the index, while prefix-group sizes count rows whose mask-specific selected suffixes share a prefix. The two are related but not interchangeable. Old 5 is closed (A7, A11); old 6 stands.
+
+**A11. Winnowmap2 [Jain 2022](https://doi.org/10.1038/s41592-022-01457-8), read in full** [text]: the PubMed Central author manuscript through the PubMed connector, Introduction, Results, Discussion and Methods. Supplementary Note S1 (the complexity proof) and the supplementary tables and figures were not read.
+- **Seeding** "reuses Winnowmap's weighted minimizer sampling". The text mentions no occurrence cutoff (Results, overview).
+- **MCAS (Methods).**
+  - Alignment confidence: the best end-to-end alignment of a substring is confident if the second-best alignment sharing no matched positions scores below τ·opt.
+  - MCAS(i) is the shortest read substring starting at i with a confident alignment.
+  - Exact computation is O(|Q||R|) time and O(|R|) space (Note S1, not read).
+  - Heuristics: start positions every 1000 bp (HiFi) or 2000 bp (ONT); the substring grows exponentially; maximum length 8 kb (HiFi) or 16 kb (ONT); confidence approximated by minimap2's mapQ with cutoff 5.
+  - The anchors of all MCAS chains are pooled and re-chained. If no MCAS is found, it falls back to minimap2.
+  - Two 100%-identical repeat copies give no MCAS.
+- **What it is** [derived]: a resolution step after candidates exist. It chooses among copies of a repeat in one reference to reduce allelic bias. It does not reduce candidate generation, and it needs alignment to a reference.
+- **Evaluation.** SV calling on simulated T2T chr8 and chrX, GIAB HG002, and HG004/HG007. Repeating the 2020 benchmark, incorrectly mapped reads were 0.03% (Winnowmap2) vs 0.15% (minimap2 v2.18) on T2T chrX, and 2.0% vs 1.9% on GRCh38. No all-vs-all overlap evaluation.
+- **For LexicHash** [derived]:
+  - All-vs-all has no single reference, so the best vs second-best idea does not carry over directly.
+  - The limit that identical copies give no MCAS matches the single-shared-copy case in A8: sequence alone cannot separate truly identical copies.
+
+**A12. What this pass establishes (revised summary).**
+1. Winnowmap is not a ready-made answer to the large-group problem. It changes seed-selection probabilities and keeps a conservation property for long exact shared substrings. Both papers evaluate read-to-reference mapping, not all-vs-all retrieval.
+2. minimap2's frequency filtering is closer to the group-size problem, at a cost in sensitivity. Its statistic is not the same as group size (A10).
+3. Chaining, MCAS and overhang tests are downstream discriminators. They cannot reduce the distinct pairs that exact retrieval must score.
+4. Neither line of work answers what the P. falciparum groups are; they offer mechanisms for investigating it. No LexicHash modification is proposed from this pass.
+
 ## Coverage
 
 - Winnowmap 2020 came through a fetch tool's account of its full text. Its formulas were images, so the exact definitions were taken from the v1.0 code; check the §5 numbers, and which tool each belongs to, against the paper.
 - The minimap2 supplement could not be fetched (the fetch service's rate limit), and Winnowmap2 was not read.
+- *Addendum 1:* the supplement (sent by the user) and Winnowmap2 (author manuscript in PubMed Central) have since been read in full. Winnowmap2's supplementary material was not.

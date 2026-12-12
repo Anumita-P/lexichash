@@ -987,3 +987,20 @@ Efraimidis-Spirakis in v1.0 code), the conservation guarantee's conditions and w
 minimap2 filters (-f global per index part, --q-occ-frac query, -e rescue off in ava), chaining recurrence and the code's
 different heuristic and gap cost, ava skips primary selection; seven paper/code discrepancies; the six LexicHash comparison
 answers; side-by-side table; six unresolved questions.
+
+## Winnowmap/minimap2 log, Addendum 1 (branch `seed-paper-experiments`, 12 Dec 2026)
+
+`literature/winnowmap_minimap2_log.md`: the original text is kept; pointers "[... Addendum 1, An]" were added at 15 statements, plus
+a new dated section, Addendum 1 (A1-A12). It covers:
+- the hash as a deterministic stand-in for the weighted-order model;
+- Bloom false positives changing sampling but not the guarantee;
+- the anchor bound narrowed to per query, per index part, ava only;
+- chaining described as an objective vs an approximate search;
+- the Winnowmap v2 cutoff checked in code (5000, no preset override, both seeding paths);
+- the positional convention and anchor-span wording;
+- the minimap2 supplement (= man page 2.9-r746) read, revising discrepancies 4 and 6;
+- the three-case chaining table;
+- G1-G3 after downstream filtering;
+- questions reprioritised;
+- Winnowmap2 read (MCAS);
+- a revised summary.
