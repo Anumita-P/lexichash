@@ -362,6 +362,62 @@ rate and so the level needed. This estimate ignores repeats and composition and 
 5. Per-mask cost to reach each level, to see whether a few masks are far more expensive than the rest (Section 6).
 6. Whether the end-of-run certificate (s_T >= f(min_k - 1, ...)) holds on each data set.
 
+## 7. Addendum 2 (12 Dec, second review): the four checks, with proofs from the code [derived]
+
+Earlier sections are left as written. Section 6 was added after the first review; its only later edit corrected two
+arithmetic values (18 and 21 to 16 and 19; commit 44e676a).
+
+**A. Each pair is emitted once per mask, at its own grade.** In `get_matching_sets` the loop variable k is a 0-based base
+index: parts made by splitting on base k share their first k + 1 bases and are stored as `matching_sets[k + 1]`. So a stored
+node at depth d holds the rows (at least 2) sharing their first d bases. A row pair with y_m = d < 32 shares its first d bases
+and differs at base d + 1, so it lies in exactly one depth-d node v and in two different children of v. Emission at v of the
+pairs from different children therefore lists each pair with y_m = d exactly once, by uniqueness of the lowest common
+ancestor in a trie. The stored children omit singletons, so the cross-child pairs of v are all pairs of v minus the pairs
+inside each stored child: C(|v|, 2) - sum_c C(|c|, 2), enumerated by taking v's members and their child labels. A pair with
+y_m = 32 lies in one depth-32 node, whose members all share 32 bases (no children), so it is emitted there once. Pairs with
+y_m < min_k are never emitted. Reading levels 32, 31, ... therefore lists every pair with y_m >= min_k in non-increasing
+grade, each once.
+
+**B. Strand and reverse-complement consistency.** With reverse complements, row i is read i and row i + n its reverse
+complement. Key (i, j, '+') arises from row pairs (i, j) and (i + n, j + n); key (i, j, '-') from (i, j + n) and (i + n, j).
+Define the grade of a key in mask m as the larger y_m of its two row pairs. In descending-level reading, the first emission of
+a key in mask m is at that larger value, and a second emission (if the other row pair also reaches min_k) comes later at a
+level no higher. Random access in `scorer_ablation.py` `y_matrix` (L109-116) computes y_same = max(prefix(S[a] ^ S[b]),
+prefix(S[a+n] ^ S[b+n])) and y_opp = max(prefix(S[a] ^ S[b+n]), prefix(S[a+n] ^ S[b])): the same maximum over the same row
+pairs. Without reverse complements there is one row pair per key and both sides use prefix(S[a] ^ S[b]). Sorted and random
+access therefore agree. Both use the same packed values, so padding bases count the same way in both (the score
+definition includes them; this is a property of the score, not an inconsistency).
+
+**C. Which scores are monotone, checked against `apply_scorers` (L131-147).** max y: the largest order statistic.
+exp-decay: sum over the top K sorted y with weights (1 - decay)^k >= 0. mean of the top K: sum of the K largest / K.
+count of y >= t: sum of indicators. The likelihood-style score is sum over masks of 4^max(0, y_m - min_k): a sum of
+non-decreasing functions of each y_m, so monotone. It is not a likelihood ratio; a true likelihood ratio would need its own
+check. Its value for a pair with every y_m < min_k is m, not 0, so the certificate of Section 3.3 must use f(min_k - 1, ...)
+= m for it. Each order statistic is non-decreasing in every coordinate, so each of these is coordinate-wise monotone.
+
+**D. Operation count.** With R rows (n, or 2n with reverse complements):
+- trees: O(R m k_max);
+- sorted access to level d_s: each (row pair, mask) with y_m >= d_s is emitted once (A), so at most 2 emissions per key per
+  mask: E <= 2 m |D(d_s)| emissions, each O(1) for key normalisation plus an expected O(1) hash-set lookup, plus O(number of
+  children) per node visited, which is within the tree cost;
+- random access, with a hash set of seen keys: 2m prefix computations per new key, 2 m |D(d_s)| in all; without the set
+  (Fagin et al.'s bounded-buffer TA) up to 2m per emission, i.e. O(m^2 |D(d_s)|).
+- total with memoisation: O(R m k_max + m |D(d_s)|), memory O(|D(d_s)|) for the set. D counts strand keys.
+
+**Probabilistic thresholding: what independence does and does not give.** The C++ draws every base of every mask
+independently and uniformly from one seeded generator (`get_masks`), so for one fixed pair the 500 values y_m are i.i.d.
+draws whose common distribution depends on that pair. Three limits follow. (1) For a pair never emitted, sorted access gives
+only "y_m <= d_m - 1 for every m", so a tail bound needs a model of the distribution of y for pairs of a given kind, which
+the data do not supply directly. (2) Grades of different pairs are dependent (pairs sharing a read share its minima), so a
+per-pair error probability does not add up independently; a union bound over up to C(n, 2) unseen pairs needs a per-pair
+error far below 1/C(n, 2) to say anything about the whole output. (3) Integer grades give many ties, which Theobald et al.
+report as harming their predictions. These are reasons to treat probabilistic pruning as a separate, later question.
+
+**Scheduling the per-mask frontiers.** Section 6 shows that for scores symmetric in the masks the bound is set by the
+highest frontiers, so no schedule can leave many masks behind: none for max y or counts, and at most about
+K(s - e)/(32 - e) masks for top-K-type scores. The useful scheduling question is therefore narrow: whether a few masks are
+much more expensive than the others, which measurement 5 of Section 6.2 answers.
+
 ## Coverage
 
 Fagin et al., the LexicHash paper and supplement, minimap and minimap2 were read as text. Xiao et al., Theobald et al., Gionis
