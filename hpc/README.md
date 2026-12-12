@@ -126,6 +126,42 @@ bash hpc/submit_real.sh --sets-dir ~/real_reads_out --alphas "5 10 20"
 One job per set (`NAME_reads.fasta` + `NAME.txt` and the `_fwd` copies); results in `~/lh_results/real_reads`; `--only "PREFIX ..."` limits the sets.
 Test locally: `LH_PREBUILT=<binary> REAL_SET_DIR=<folder> REAL_SET=<NAME> bash hpc/tests/test_real_and_outdir.sh`.
 
+## G. Seed-paper experiments (batch 31; plan and decision rules in `evaluation/PLAN_batch31.md`)
+```bash
+git checkout seed-paper-experiments && git pull origin seed-paper-experiments     # or main, after the merge
+# 1. a few-minute check of the whole chain (150 reads, 50 masks): every task, tiny size
+DRY_RUN=1 bash hpc/submit_batch31.sh --task e1
+bash hpc/submit_batch31.sh --task e1 --small --seeds "1"
+# 2. the real runs (results in ~/lh_results/batch31/<task>/)
+bash hpc/submit_batch31.sh --task e1                                    # pair-level error curves, 1 job
+bash hpc/submit_batch31.sh --task e2   --genome ~/sim_genomes/ecoli.fa  # error type at fixed total error, 3 jobs (one per simulation seed)
+bash hpc/submit_batch31.sh --task e3sim --genome ~/sim_genomes/ecoli.fa # homopolymer share q, 3 jobs
+bash hpc/submit_batch31.sh --task e3nctc                                # raw / hpc / cap2 on the 41 NCTC sets, 41 jobs (rerun if the per-user job limit stops it)
+bash hpc/submit_batch31.sh --task e3real --sets-dir ~/real_reads_out    # HiFi and Nanopore sets (the _fwd copy of each)
+bash hpc/submit_batch31.sh --task e4nctc                                # edit-tolerant match on the NCTC sets
+bash hpc/submit_batch31.sh --task e4sim --genome ~/sim_genomes/ecoli.fa # edit-tolerant match on simulated sets, 3 jobs
+# 3. when finished: tables from the per-job files, then pack and copy home (see below)
+python3 evaluation/reduction_study.py summary --out-dir ~/lh_results/batch31/e3        # also for e2, nctc, real
+python3 evaluation/pair_error_curves.py summary --out ~/lh_results/batch31/e1/pair_curves
+bash hpc/collect.sh
+```
+Without `--genome` the simulated sets use a random 1.2 Mb genome (no repeats); with it, 1.2 Mb windows of that genome. `--only "NAME ..."` limits the NCTC
+and real-read tasks, `--sims "1 2"` the simulation seeds, `--modes "raw hpc"` the reductions, `--small` runs the tiny version of any task.
+Read FASTA files stay in scratch (they are reproducible from the seeds). Test locally: `LH_PREBUILT=<binary> bash hpc/tests/test_batch31.sh`.
+
+## H. The LexicHash authors' original MinHash (batch 34; for the baseline table)
+```bash
+# on the Mac: copy the untouched upstream code (commit 39eb919) once
+bash tools/push_to_aqua.sh --copy ~/lexichash/LexicHash_upstream_39eb919.tgz
+# on Aqua
+cd ~ && tar xzf LexicHash_upstream_39eb919.tgz && (cd LexicHash_upstream && git rev-parse --short HEAD)    # must print 39eb919 (Aqua git is too old for -C)
+cd ~/lexichash
+DRY_RUN=1 bash hpc/submit_orig.sh          # 4 jobs of about 10 data sets, 20 cores each
+bash hpc/submit_orig.sh
+```
+Each job runs MinHash with 100 hash functions for k = 7..16 (the range of the LexicHash paper) on its data sets; results in
+`~/lh_results/original/<data set>.csv`. A rerun skips finished (method, hashes, k) rows. About 27 CPU-hours in all.
+
 ## Getting the results home
 ```
 bash hpc/collect.sh                         # on the cluster: packs csv/md/png (no FASTA) into ~/lh_results_<date>.tar.gz
@@ -137,7 +173,7 @@ which are not auto-deleted, but clean up large files (`~/ecoli_data/*.fasta`, `*
 ## Files
 `site.env` settings · `submit.sh` generic submitter · `common.sh`, `lib.sh` shared job set-up · `setup_env.sh` one-time set-up ·
 `submit_nctc.sh`, `job_nctc.sh`, `job_nctc_summary.sh` · `submit_ecoli.sh`, `job_ecoli_prepare.sh`, `job_ecoli_run.sh`,
-`job_ecoli_summary.sh` · `submit_simulate.sh`, `job_simulate.sh`, `build_pbsim.sh` · `job_cmd.sh` · `collect.sh` · `tests/test_hpc_scripts.sh`, `tests/fake_qsub.sh`.
+`job_ecoli_summary.sh` · `submit_simulate.sh`, `job_simulate.sh`, `build_pbsim.sh` · `submit_batch31.sh`, `job_batch31.sh` · `job_cmd.sh` · `collect.sh` · `tests/test_hpc_scripts.sh`, `tests/fake_qsub.sh`.
 
 ## Known limits
 - Untested on Aqua itself: directive syntax, module names, whether compute nodes can reach the internet, and the real queue limits.

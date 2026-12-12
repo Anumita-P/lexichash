@@ -1,0 +1,13 @@
+{
+ "genome": "bsubtilis_168.fna",
+ "seed": 1,
+ "method": "errhmm",
+ "depth": 1.0,
+ "n_reads": 343,
+ "mean_read_length": 12290.588921282799,
+ "frac_reads_on_minus_strand": 0.49854227405247814,
+ "theta": 0.2,
+ "n_true_pairs": 228,
+ "n_true_pairs_opposite_strand": 107,
+ "frac_true_pairs_opposite_strand": 0.4692982456140351
+}

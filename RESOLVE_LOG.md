@@ -656,3 +656,402 @@ Merged `real-reads-eval` (batch 29) into `main` without conflicts. Then prepared
 | `evaluation/heldout_check.py` | L1-L75 | NEW FILE | Comparison fixed before the held-out results: candidate (exp-decay 0.02, all masks) minus default (exp-decay 0.1, top 100), AUPRC, mixed strands, strand-aware, all pairs, per set; secondary: each alpha pool and candidate minus mean of top 100. On the batch 29 sets it reproduces the batch 29 numbers (HiFi +0.202, Nanopore +0.023 over the default; Nanopore -0.006 against mean of top 100). |
 | `hpc/README.md` | L112-L128 | ADD | Sections E (depth 1 and pools) and F (real-read sets). |
 Note on the held-out windows: with about 1,000 reads at depth 10 a window is about 0.9 Mb wide, and the free stretches between the three default windows of the 4.6 Mb genome are about 0.65 Mb, so windows at offset 0.5 overlap the earlier ones by about 0.1-0.6 Mb of genome; the reads themselves are all new (`--exclude-reads`).
+
+## Batch 31 - experiments from the seed papers (branch `seed-paper-experiments`, from `main`, 7 Dec 2026)
+Why: strobemer, minmer, strobealign and SubseqHash papers suggest weaknesses that LexicHash could have (error type, homopolymers, no tolerance for edits inside the matched prefix). Plan and decision rules were committed before any result (`evaluation/PLAN_batch31.md`, commit 9c8c069).
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/PLAN_batch31.md` | L1-L69 | NEW FILE | Questions E1-E5, predictions H1-H3, decision rules, limits of the design. |
+| `evaluation/error_model.py` | L1-L108 | NEW FILE | iid errors with total rate, substitution share and homopolymer share; rate bookkeeping used by the simulators. |
+| `evaluation/pair_error_curves.py` | L1-L189 | NEW FILE | E1: related and unrelated random pairs, share of masks with y >= 14, effective error from the decay of P(y >= l), TPR at fixed FPR; `run` and `summary`. |
+| `evaluation/simulate_error_grid.py`, `evaluation/make_error_grid.py` | L1-L130, L1-L79 | NEW FILE | Read simulation on an error grid (designs e2, e3, e4), with truth files; seeds share read positions across homopolymer shares. |
+| `evaluation/reduce_reads.py`, `evaluation/reduction_study.py` | L1-L61, L1-L148 | NEW FILE | E3: raw, hpc and cap2 reads, scored with truth from the original reads; gain tables against raw. |
+| `evaluation/tolerant_match.py` | L1-L144 | NEW FILE | E4: decode the sketch bases, y_tol = prefix + longest substitution, insertion or deletion run (counted if the run is at least 0, 4 or 8 bases), scored on all pairs and on the alpha 5 pool. |
+| `evaluation/scorer_ablation.py` | L196-L219, L222, L243-L245, L250, L252-L253, L297 | EDIT | `operating_points` (precision at 80 % recall, recall at 90 % precision, cut-offs only between tied blocks), the two columns in every summary, `--truth-fasta`. Existing columns unchanged. |
+| `tests/test_error_model.py`, `test_error_grid_sim.py`, `test_operating_points.py`, `test_tolerant_match.py`, `hpc/tests/test_batch31.sh` | whole files | NEW FILE | All PASS. |
+| `hpc/job_batch31.sh`, `hpc/submit_batch31.sh`, `hpc/README.md` | L1-L73, L1-L80, L129-L151 and L163 | NEW FILE / ADD / EDIT | Cluster tasks e1, e2, e3sim, e3nctc, e3real, e4nctc, e4sim; DRY_RUN=1. |
+| `evaluation/results/batch31/` | - | NEW | Summaries and per-set summary CSVs only (no FASTA). |
+| `evaluation/README.md` | L166-L167 | ADD | New section. |
+Runs (sandbox, 1 thread, 500 masks, C++ from `main` after batch 28): E1 3 mask seeds, 2,000 bp, errors 2-20 % (plus 400 bp, errors 15-30 %, added after seeing that the TPR criterion saturated, so post-hoc); E2 9 simulated sets, mask seed 1; E3 10 NCTC sets (seed 1) and 9 simulated sets (q = 0, 0.5, 0.8, seed 1); E4 4 simulated sets, mask seeds 1 and 2.
+Result H1 (error type): at the pair level the share of masks with y >= 14 is a little lower for substitutions than for indels (15 %: 0.088 indel only, 0.064 substitution only), but the effective per-base error from the decay is the same (0.146 against 0.150), and the TPR at FPR 1e-4 is 1.000 everywhere up to 20 % error, so E1 cannot separate the error types at 2,000 bp. At 400 bp and 30 % error the TPR at FPR 1e-3 is 0.961 for indels and 0.725 for substitutions (post-hoc). At read level (E2, default scorer, all pairs) the AUPRC gap, indel only minus substitution only, is -0.001 at 5 %, +0.009 at 10 % and +0.094 at 15 % (0.911 against 0.817); for exp-decay 0.02 over all masks the gap at 15 % is 0.255. So the direction is the opposite of the gate (the gate asked for indel-only lower by 0.05 or 0.03): substitutions are the harder error. The strict invariance prediction fails at 15 % and holds at 5 and 10 %. The randstrobe gate stays closed and E5 was not run.
+Result H2 (homopolymers, default scorer, all pairs): hpc minus raw AUPRC is -0.0089 at q = 0, +0.0071 at q = 0.5, +0.0173 at q = 0.8 (3 of 3 seeds, difference between q = 0.8 and q = 0 at least 0.01 in every seed); NCTC (10 sets) mean +0.0110 (range -0.0017 to +0.0311). cap2 is smaller (+0.0047 NCTC). H2 is supported for NCTC and simulations. Not tested: P. falciparum, ONT, HiFi (cluster tasks prepared).
+Result H3 (edit-tolerant match, default scorer, all pairs, min run 8): +0.010 at 5 %, +0.037 (20 % substitutions) and +0.070 (substitution only) at 15 %; min run 0 gives +0.054 and +0.100, so the run threshold costs gain. On the alpha 5 pool (candidates still come from exact matches) the gain at 15 % is only +0.007 and +0.008. For count y >= 14 and exp-decay 0.02 over all masks the all-pairs gain at 15 % is +0.14 to +0.19, pool gain +0.01 to +0.05. The threshold (+0.005 at 15 %) is met on all pairs and on the pool, but the large gains need tolerant matching to find candidates, which this test does not do. NCTC E4 not run.
+Deviations from the plan: E2 used mask seed 1 only; E3 NCTC seed 1 only; E1 400 bp variant added post hoc; one random genome without repeats; one mask draw per seed; simulated seeds share read positions across q.
+Limits: simulated errors are iid; indel-substitution comparison depends on the same genome and depth; E4 uses sketch contents only, no new candidate generation.
+
+## Batch 31, addendum - rebuilding a truncated real-read file (7 Dec 2026)
+Why: after copying `real_reads_out` between the laptop and Aqua, `ecoli_ont_h_w1_reads.fasta` was cut off at 6,258,688 bytes (637 of 1,015 reads) on both machines; the other 11 sets have equal read counts in the as-sequenced and forward files.
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/rebuild_reads.py` | L1-L67 | NEW FILE | Rebuilds `<set>_reads.fasta` from `<set>_fwd_reads.fasta` and the strand column of `<set>_reads.tsv` (minus-strand reads reverse-complemented back); writes `<set>_reads.rebuilt.fasta`; exits 1 unless the rebuilt file starts with the exact bytes of the damaged file. |
+| `tests/test_rebuild_reads.py` | L1-L32 | NEW FILE | Truncated file, non-prefix file, no old file. ALL PASS. |
+Note: the file on the laptop was overwritten by an rsync in the wrong direction (Aqua to laptop), so the original is gone; the rebuilt file is checked against the surviving 6.26 MB.
+
+## Batch 31, addendum 2 - unique job names for real-read jobs (7 Dec 2026)
+Why: PBS keeps only the first 15 characters of a job name (`hpc/submit.sh` L22), so every real-read job was named `b31_r_ecoli_hif`, `b31_r_ecoli_ont` or `real_ecoli_ont_`, and the jobs of one group wrote over each other's `.out`/`.err` logs in `~/lh_logs`. Results were not affected (they are saved under the full set name).
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `hpc/submit_batch31.sh` | L69 | EDIT | Job name `b31_r_$name` -> `b31_r_${name#ecoli_}` (e.g. `b31_r_ont_h_w1`, at most 15 characters). |
+| `hpc/submit_real.sh` | L37 | EDIT | Job name `real_$name` -> `rl_${name#ecoli_}` (e.g. `rl_hifi_h_w1`). |
+Applied on Aqua with the same two `sed` commands before submitting; `bash -n` passes.
+
+## Batch 33 - one-command scripts for the Mac-Aqua round trip (7 Dec 2026)
+Why: Aqua cannot reach GitHub, so every code update and result copy was a chain of pasted scp/ssh/tar commands, and one rsync in the wrong direction overwrote a good file. These scripts run on the Mac, ask for the password once (one shared ssh connection) and copy data Mac -> Aqua only, results Aqua -> Mac only.
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `tools/push_to_aqua.sh` | L1-L62 | NEW FILE | Checks the VPN, copies the committed code (git archive of hpc, tests, tools, evaluation without results, lexic_hash.cpp, README, RESOLVE_LOG; about 200 KB) and unpacks it in ~/lexichash, writes `.lh_code_version`; `--data` copies real_reads_out and prints read counts; `--run CMD` runs commands there as dry runs, `--submit` for real; ends with running/waiting job counts. |
+| `tools/pull_from_aqua.sh` | L1-L30 | NEW FILE | Job counts and names; runs hpc/collect.sh on Aqua and copies the archive into ~/lexichash; `--status` for counts only. |
+Tested in the sandbox with stub ssh/scp/nc/qstat commands (a fake Aqua home folder): code copy and version file, dry-run prefix reaches the command, `--submit` drops it, collect and copy back. Not yet run against the real Aqua.
+
+## Batch 34 - baselines with the original software only (7 Dec 2026)
+Why: a reviewer will compare against standard tools, and the paper's earlier MinHash rows used our own re-implementation of the sketching step. Decision (7 Dec): the paper uses only original software; the old MinHash table stays in the repository as records (marked at the top of the file).
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/baseline_minimap2.py` | L1-L245 | NEW FILE | Runs minimap2 (official 2.31, `-x ava-ont`/`ava-pb`), reads its PAF; scores: matching bases, chaining score s1, overlap fraction from the PAF coordinates; same-strand lines only by default (`--strands`); all pairs and top 5n; time and peak memory with os.wait4. |
+| `evaluation/baseline_mash.py` | L1-L84 | NEW FILE | Runs Mash (official 2.3 release; `sketch -i [-n]`, `dist`), score = Mash's shared-hash fraction; k 12/14/16/21, sketch 100/500/1000. |
+| `evaluation/run_original.py` | L1-L123 | NEW FILE | Runs the authors' `run_module.py` (upstream commit 39eb919, untouched) for LexicHash and MinHash with `--no_rc`; reads their aln file (1-based ids for LexicHash, 0-based for MinHash, as their write_overlaps functions write them). |
+| `evaluation/time_lexichash_cpp.py` | L1-L49 | NEW FILE | Times the C++ program with the settings of the original-code runs (no reverse complements, alpha 5). |
+| `evaluation/baseline_summary.py` | L1-L166 | NEW FILE | One table: means over the 41 sets, paired differences with bootstrap intervals, run time and memory. |
+| `hpc/job_orig.sh`, `hpc/submit_orig.sh`, `hpc/README.md` | L1-L18, L1-L33, L152-L164 | NEW FILE / ADD | Aqua jobs for the original MinHash (100 hashes, k 7-16, 4 jobs of 20 cores). |
+| `tools/push_to_aqua.sh` | `--copy` option | EDIT | Copies a file into the Aqua home folder (used for the upstream tarball). |
+| `evaluation/minhash_baseline.py`, `evaluation/results/minhash_nctc41/minhash_vs_lexichash.md` | L2-L3, L1-L2 | EDIT | "Records only, not used in the paper" notes. |
+| `evaluation/results/baselines/` | - | NEW | README, summary.md, summary_long.csv, per-set raw results. |
+Checks: the copy in `LexicHash-main/` differs from upstream (LexicHash.py, utils/metric_utils.py), so a clean upstream checkout was used. The NCTC truth lists same-strand overlaps only: on NCTC1080, 3,778 of the 4,176 pairs minimap2 finds that the truth lacks are opposite-strand; with them counted minimap2 scores AUPRC 0.66 instead of 0.99. The first C++ timing (inside baseline_minimap2.py, 5 sets) ran with reverse complements and is not used; the table uses time_lexichash_cpp.py.
+Results (41 NCTC sets, all pairs, mean AUPRC): minimap2 ava-pb 0.990 (overlap fraction), ava-ont 0.974. At 500 masks/hashes: our exp-decay (0.02, all masks) 0.950, Mash k=12 0.947 (difference +0.003, interval -0.002 to +0.011), our mean of top 100 0.939, original LexicHash (authors' code) 0.797, our C++ max-y 0.799. Mash k=12 with 1000 hashes 0.963. At 100 masks/hashes (the paper's setting): our exp-decay (0.1, top 100) 0.853, Mash k=12 0.746 (+0.107, +0.095 to +0.120, better on 41 of 41), original LexicHash 0.704, our C++ max-y 0.716; mean of top 100 collapses to 0.612 at 100 masks (it averages all masks). Every LexicHash setting trails minimap2 on all 41 sets. Run time, one thread, 500 masks: minimap2 2.5 s, Mash (k=12) 7.0 s, original LexicHash 34.1 s, our C++ 38.5 s (fast sketching 24.1 s); peak memory our C++ 41 MB, original 153 MB.
+Limits: Mash's k=12 is the best of the four k tried, chosen after seeing the results (favours Mash); one machine with 2 cores; the original MinHash rows are pending (Aqua).
+
+## Batch 35 - Aqua results of 7 Dec: held-out check, alpha 10/20 pools, E3 on HiFi, E4 on 5 NCTC sets (8 Dec 2026)
+Why: results of the jobs submitted on 7 Dec (archive lh_results_20261208_0112.tar.gz); no code change.
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/results/real_reads/alpha_heldout/` | - | NEW | Per-set summaries of the 12 real-read sets with pools alpha 5, 10, 20; `heldout_check.md` (evaluation/heldout_check.py, rule fixed on 7 Dec before the results); `alpha_pools.md`. |
+| `evaluation/results/batch31/e3_real/` | - | NEW | Homopolymer reductions on the 6 HiFi sets (`reductions_summary.md`, per-set summaries). ONT sets still queued. |
+| `evaluation/results/batch31/e4_nctc/` | - | NEW | Edit-tolerant match on 5 NCTC sets (`e4_nctc_summary.md`); the other 36 were taken out of the queue and are resubmitted. |
+Results. Held-out check (primary: exp-decay 0.02 over all masks minus exp-decay 0.1 top 100, all pairs): HiFi +0.178 (3 of 3, +0.173 to +0.184), Nanopore +0.024 (3 of 3, +0.022 to +0.027), so the scorer picked after seeing the first sets holds on new sets; on Nanopore the mean of top 100 is 0.006 higher than the candidate (secondary). Pools: alpha 5 holds 64-65 % (HiFi) and 59 % (Nanopore) of true pairs, alpha 10 99-100 % and 95-96 %, alpha 20 about 100 %; with alpha 10 the candidate reaches 0.984-0.994 (HiFi) and 0.903-0.914 (Nanopore). E3 HiFi: hpc changes all-pairs AUPRC by -0.001 to +0.003 (no effect, as expected for accurate reads). E4 NCTC (5 sets, min run 8, all pairs): +0.008 (exp-decay 0.1 top 100 and 0.02 all), +0.024 (count y >= 14); pool +0.002 to +0.011; meets the +0.005 threshold on all pairs.
+
+## Batch 34, addendum - Aqua's git has no `-C` (8 Dec 2026)
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/run_original.py` | L42 | EDIT | `git -C DIR rev-parse` -> `git rev-parse` with `cwd=DIR` (Aqua's git 1.x refused `-C`; the upstream commit would have been recorded as "unknown"). |
+| `hpc/README.md` | L157 | EDIT | Same for the check command. |
+
+## Batch 36 - draft paper figures (8 Dec 2026)
+Why: the paper presents results as the original LexicHash paper does (per-set scatter, example precision-recall curves) plus a summary table; ROC curves are left out of the main figures because AUROC is at or above 0.99 for nearly every method.
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/pr_curve_scores.py` | L1-L90 | NEW FILE | Per-pair scores of all methods on one data set (our C++ scores, the authors' LexicHash, Mash k=12 at 500 and 1,000, minimap2 ava-pb) saved as .npz for precision-recall curves; runs the authors' code with PYTHONPATH set to the upstream folder (PYTHONSAFEPATH in the analysis kernel had hidden its package). |
+| `evaluation/results/figures/` | - | NEW | `fig_baselines_sketch_size.png`, `fig_pr_curves.png`, README. |
+Observation: on NCTC4672 Mash's highest-scoring pairs are mostly false (precision near 0 at the lowest recall), and our scores stay above 0.95 precision up to recall 0.8.
+
+## Batch 37 - mechanism of the substitution-versus-indel gap (8 Dec 2026)
+Why: batch 31 found substitutions harder than indels at equal error (opposite of H1). Papers read first (Claude Doc "Reading notes: papers for the match-length model"); plan and predictions committed before any result (c2a3def).
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/PLAN_batch37_matchlength.md` | L1-L38 | NEW FILE | Steps, predictions P1-P6, decision rule. |
+| `evaluation/matchlength_model.py` | L1-L284 | NEW FILE | Instrumented sketch (same values as the C++ program, 3,000 of 3,000), mutation with homology map (same draws as error_model.py), random-hash ablation (splitmix64), per-cell statistics, window bookkeeping. |
+| `evaluation/results/batch37/` | - | NEW | README with results, per-cell CSVs, decomposition, model check against E1. |
+Result in one line: the gap is mostly anchor agreement (62-97 % per seed); it comes from window bookkeeping, displacement, shifted anchors and, specific to LexicHash, substitutions in the mask-preferred prefix never keeping the anchor; it does not depend on the mask order (random-hash selection keeps it) or on runs; homopolymer-clustered indels make matches longer. Predictions P1, P4, P5 fail; P2, P6 not supported; P3's magnitude wrong. Details and limits in the README.
+
+### Batch 37 addendum - shifted anchors (8 Dec 2026)
+- `evaluation/matchlength_model.py`: new function `shifted_probe` at the end of the file (about 40 lines). For non-homologous anchors that
+  still share y >= 14 it records the offset of the copy's anchor in source coordinates, events within 2 bases of the anchor start, whether
+  the start sits in a run of two equal bases (`x_start_in_run`) and whether the copy's anchor starts on an inserted base that copies a
+  neighbour (`inserted_copies_neighbour`). Why: assumptions-log item U14 ("shifted anchors are measured, not explained").
+- `evaluation/results/batch37/shifted_anchor_probe.csv`: 119 rows (e = 0.15, indels only, seeds 1-2, 20 pairs each, seeds 9000+seed).
+- `evaluation/results/batch37/README.md`, mechanism 4: follow-up paragraph added; "generic" sentence changed. Why: 109 of 119 cases are an
+  indel inside a two-base run at the anchor's start, so the error model's position map labels an equivalent alignment as a different anchor.
+  The gap ratio is unchanged; only its attribution moves from "shifted" to anchor agreement. Not recomputed on the main grid (flagged).
+
+### LaTeX draft of the manuscript (8 Dec 2026)
+- New folder `manuscript/`: `main.tex` (about 330 lines), `references.bib` (18 entries), `figures/` (copies of the two draft figures),
+  `README.md`, `.gitignore`, and the built `main.pdf` (12 pages). Why: overnight instruction to draft the full LaTeX manuscript once
+  the other tasks were done. Text and numbers copied from the manuscript doc (revision 32); additions listed in `manuscript/README.md`.
+  Open items are red `[FLAG]` marks in the PDF. DOIs checked against Crossref; data-set citations not yet checked (flagged).
+
+### Aqua results pulled 8 Dec 2026, 20:08 IST (archive lh_results_20261208_2008.tar.gz)
+- `evaluation/results/baselines/original_minhash/` (41 CSVs, new): the authors' MinHash, 100 hashes, k 7-16, one run, upstream 39eb919
+  (Aqua, 20 threads, so its times are not used). `summary.md` and `summary_long.csv` regenerated with `--original-minhash`; rows without
+  MinHash are unchanged (checked by diff). Best k = 12: mean AUPRC 0.733 all pairs (0.737 with k chosen per set). Exp-decay (0.1, top 100)
+  at 100 masks minus MinHash k=12: +0.121 (+0.106 to +0.137, 41 of 41); our C++ max-y minus MinHash k=12: -0.017 (-0.041 to +0.008).
+- `evaluation/results/batch31/e3_real/`: the 6 Nanopore sets added (`ecoli_ont*` summary, group and reduction-stats files);
+  `reductions_summary.md` regenerated from the full per-row CSVs of the archive (HiFi rows unchanged). Nanopore, all pairs: hpc +0.0010
+  (default) and -0.0023 (all-masks decay), cap2 +0.0051 and +0.0037.
+- `evaluation/e4_nctc_summary.py` (new, about 45 lines): writes `e4_nctc_summary.md` from the per-set summaries; checked to reproduce the
+  earlier 5-set table exactly. `evaluation/results/batch31/e4_nctc/`: 10 more sets (15 of 41). Minimum continuation 8, all pairs:
+  +0.0083 (decay 0.1), +0.0076 (decay 0.02, all), +0.0213 (count y >= 14); alpha-5 pool +0.0011 to +0.0090.
+- Manuscript doc sections 3.2, 3.8, 3.9 and Open items, and `manuscript/main.tex`, updated with these numbers.
+
+### Batch 37 addendum 2 - ambiguity-aware homology on the main grid (8 Dec 2026, C13)
+- `evaluation/matchlength_model.py`: new function `equivalent_anchor` (about 25 lines, before `run_cell`); `run_cell` computes
+  `hom_amb = hom | equivalent_anchor(...)` right after the event arrays and returns it as a new key. No random draws added, so every
+  earlier output is unchanged (checked: 24 cells reproduce the stored P(y >= 14) and pi exactly).
+- New `evaluation/results/batch37/main_grid_ambiguity_aware.csv` (24 cells: e 0.05-0.20, s 0 and 1, seeds 1-3, 40 pairs, 500 masks) and
+  `decomposition_ambiguity_aware.csv` (per e and seed: old and new anchor share, prefix share, remainder).
+- `evaluation/results/batch37/README.md`, mechanism 4: paragraph on the recomputed split. Why: C13 left the 62-97 % anchor share as a
+  lower bound. Result: anchor share 87-106 % (means per error rate), 78-124 % per seed; the remainder ("shifted") is 0.0-0.8 %.
+
+### U1 - truth thresholds 0.1, 0.2, 0.3 (8 Dec 2026)
+- `evaluation/threshold_rescore.py` (new, about 150 lines): per NCTC set, scores all pairs once with every method (ours at 100 and 500
+  masks with the five fixed scorers, mask seed 1, `--sketch_impl fast` binary from branch sketch-speed, whose sketches are byte-identical
+  to `ref`; the authors' LexicHash at 100 and 500, one run; Mash k=12 at 100, 500 and 1,000; minimap2 ava-pb), then AUPRC at theta 0.1,
+  0.2, 0.3. Asserts that its theta >= 0.2 labels equal lh_eval's. Why: the baseline table stored only per-set AUPRC at 0.2, not
+  per-pair scores, so the methods had to be re-run (about 1 hour on 2 cores).
+- `evaluation/threshold_summary.py` (new, about 90 lines) and `evaluation/results/threshold/` (41 CSVs, `summary.md`).
+- Check: the 0.2 column reproduces the baseline table within 0.001 for every method (single seed against 3 seeds for ours).
+- Result: at 100 per read exp-decay (0.1, top 100) beats Mash k=12 on 41 of 41 sets at every threshold (+0.125, +0.107, +0.091) and the
+  authors' LexicHash too; minimap2 beats every LexicHash setting at every threshold; Mash with 1,000 hashes beats our best 500-mask score
+  at every threshold (39 of 41). At 500 the all-masks decay against Mash k=12 goes from +0.009 (+0.003 to +0.016) at 0.1 to +0.004
+  (-0.001 to +0.011) at 0.2 and +0.000 (-0.005 to +0.009; better on 12 of 41) at 0.3; the top-100 decay goes from +0.015 to -0.022.
+
+### Reading, 9 Dec 2026 (no code change)
+- LexicHash supplement (btad652, 11 pages) and Na et al. 2003 (truncated suffix trees) read from PDFs supplied by Anumita; notes in the
+  sketching literature-review doc. The supplement gives no sketching algorithm; its Section B already averages the top x = 2-8 match
+  lengths for the strobemers comparison, so `manuscript/main.tex` gets a flag on contribution 1 (cite it). Manuscript doc Open items and
+  change log row 39 updated the same way.
+
+### Batch 38 cross-reference (9 Dec 2026)
+- `manuscript/main.tex`, Section 3.5: provisional paragraph on the bitmap and suffix-array sketching (byte-identical to the reference on
+  41 NCTC sets; one thread, 500 masks: 48.9 s reference, 1.93 s bitmap, 1.43 s suffix array, Mash 6.64 s, minimap2 2.80 s), with a
+  flag to repeat the timings. Code, tests and results are on branch `sketch-speed` (commits 9c2038d, 18414d3, 2d939a1; its RESOLVE_LOG,
+  batch 38). Abstract left unchanged until the timings are repeated.
+
+## Batch 31 (completion) - E4 tolerant match on all 41 NCTC sets (branch `seed-paper-experiments`, 9 Dec 2026)
+The last Aqua jobs of batch 31 finished (pulled 9 Dec 15:24, `lh_results_20261209_1524.tar.gz`). All 41 `<set>_summary.csv` files
+were checked: 33 rows each, the same header and the same (pool, scorer, variant) rows in all 41, no missing values; the 15 sets
+pulled earlier are byte-identical to before.
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/results/batch31/e4_nctc/NCTC*.csv`, `NCTC*_summary.csv` | all | NEW | The 26 remaining sets (per-pair scores and summaries). |
+| `evaluation/results/batch31/e4_nctc/e4_nctc_summary.md` | all | REGENERATED | `evaluation/e4_nctc_summary.py` over 41 sets. |
+| `manuscript/main.tex` | L297 | EDIT | E4 sentence now on all 41 sets; flag removed. Old: "On 15 of the 41 NCTC sets (the rest are running), with a minimum continuation of 8, the gain is +0.008 for both decays and +0.021 for the count of y >= 14 over all pairs, and +0.001 to +0.009 in the alpha=5 pool." New: "On all 41 NCTC sets, with a minimum continuation of 8, the gain over all pairs is +0.009 for both decays and +0.025 for the count of y >= 14 (positive on 41 of 41 sets for each), and +0.001 to +0.011 in the alpha=5 pool (positive on 41 of 41 sets for the top-100 decay and the count, 39 of 41 for the all-masks decay)." |
+| `manuscript/main.pdf` | - | REBUILT | |
+
+41-set means (minimum continuation 8, gain over exact, all pairs / alpha-5 pool): count y>=14 +0.0254 / +0.0114; all-masks decay
++0.0090 / +0.0013; top-100 decay +0.0093 / +0.0053; max y -0.0069 / +0.0024 (positive on 10 and 19 of 41 sets). Without a minimum
+continuation the count gains +0.0383 over all pairs. The 15-set conclusions hold.
+
+## Manuscript - sketch construction written up as a method (branch `seed-paper-experiments`, 9 Dec 2026)
+Follows the structure agreed on 9 Dec: reference algorithm and its cost, bitmap first phase with its fallback, truncated suffix array,
+cost table, identity checks, then scaling and the mask-count crossover in Results. Sources: branch `sketch-speed`, RESOLVE_LOG
+batches 38-40 there, `evaluation/results/batch38` and `batch39` there. Every timing is still from the shared sandbox and carries a flag.
+New references (DOIs resolved against Crossref on 9 Dec; none retracted; all three read in full for the literature review):
+Abouelhoda et al. 2004, Na et al. 2003, Baeza-Yates and Gonnet 1992.
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `manuscript/main.tex` | L48 | NEW | Contribution: two exact accelerations of sketch construction. |
+| `manuscript/main.tex` | L64-L89 | NEW | Methods: "Sketch construction" (the code's selection rule: codes A0 T1 G2 C3, ranks (b - m_j) mod 4 rather than the paper's XOR, ended substrings worst, leftmost tie, padding can add to y; reference cost), "Bitmap first phase", "Truncated suffix array", Table `tab:sketchcost`, "Checks of identical output", "Timing of the sketching versions" (flag: replace with the dedicated-node runs). |
+| `manuscript/main.tex` | L173, L240 | EDIT | `\code{--...}` written `\code{-{}-...}` so the two hyphens print (they were printing as one: `--no_rc`, `--sketch_impl`); no change of wording. |
+| `manuscript/main.tex` | L244-L247 | NEW | Results 3.5: "Scaling with read length (provisional)" and "Choosing between the two versions (provisional)", from batch 39. |
+| `manuscript/main.tex` | L335-L336 | NEW | Related work: the three data structures, and that no method for many minimum queries under per-query orders was found (searches not exhaustive). |
+| `manuscript/references.bib` | end | NEW | `abouelhoda2004esa`, `na2003tst`, `baezayates1992shiftor`. |
+| `manuscript/main.pdf` | - | REBUILT | |
+
+Not yet in the LaTeX: seven rewordings laid as suggestions in the manuscript doc (abstract speed sentence; last contribution; Section 3.5
+"no speed claim" sentence, cluster sentence and provisional-timing sentence; limitations "Speed"; open items). They go into the LaTeX
+once accepted.
+
+## Batch 41 - the original authors' top-x rule against our scores (branch `seed-paper-experiments`, 9 Dec 2026)
+Why: the LexicHash supplement (Section B, "Details of the comparison to strobemers", read from the PDF the user supplied) scores a
+pair by the average of its x largest match lengths, x = 2, 3, 4, 8 for 100, 200, 500, 1,000 masks, to damp spurious matches from
+short repeats. Our scores extend that idea, so the paper must compare against it (open item U18).
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `evaluation/supp_topx.py` | all | NEW | Same runs as the baseline table (C++, mask seeds 1-3, no rc, 100 and 500 masks, alpha 5; pools pipeline_a5 and all_pairs; theta 0.2) scored with `scorer_ablation.apply_scorers` unchanged, its scorer lists narrowed to max-y, mean of top 2/3/4/8/100 and exp-decay (0.1, top 100). Run with the sketch-speed binary through a wrapper adding `--sketch_impl sa` (byte-identical sketches). |
+| `evaluation/supp_topx_summary.py` | all | NEW | Means per set over seeds, paired differences against the authors' rule (top 2 at 100 masks, top 4 at 500) with bootstrap 95 % intervals over sets (5,000, seed 0), and a check of max-y, mean of top 100 and exp-decay against the earlier per-set results. |
+| `evaluation/results/batch41/` | all | NEW | 41 per-set CSVs, `per_dataset.csv`, `summary.md`. |
+
+Check: all 492 reused values (246 at 500 masks against `results/nctc41_aqua/runs`, 246 at 100 against
+`results/baselines/lexichash_100masks`) agree to within 3.3e-16.
+
+Result, mean AUPRC (alpha-5 pool / all pairs):
+- 500 masks: max-y 0.776 / 0.799; authors' rule (top 4) 0.864 / 0.900; top 8 0.889 / 0.929; mean of top 100 0.914 / 0.939;
+  exp-decay 0.899 / 0.941. Ours minus the rule: mean of top 100 +0.051 (+0.044 to +0.058, 41 of 41) / +0.039 (+0.027 to +0.050,
+  36 of 41); exp-decay +0.035 (+0.030 to +0.041, 41 of 41) / +0.041 (+0.035 to +0.047, 41 of 41). The rule minus max-y +0.088 /
+  +0.101 (41 of 41).
+- 100 masks: max-y 0.691 / 0.716; authors' rule (top 2) 0.749 / 0.793; exp-decay 0.796 / 0.853 (+0.047 and +0.061, 41 of 41);
+  mean of top 100 0.770 / 0.612 (+0.021, 32 of 41 / -0.181, 0 of 41: at 100 masks it averages every mask).
+- Reading: 64 % (mean of top 100) to 72 % (exp-decay) of the gain over max-y in the pool at 500 masks is already given by the
+  authors' averaging of a few top matches; using many more adds the rest, on every data set.
+
+## Manuscript - dedicated-node timings and the authors' top-x rule (branch `seed-paper-experiments`, 9 Dec 2026)
+Sources: `sketch-speed` RESOLVE_LOG batch 40 (results) and `evaluation/results/batch40` there; batch 41 above.
+
+| File | Lines | Kind | What |
+|---|---|---|---|
+| `manuscript/main.tex` | L88 | EDIT | Methods, timing: the shared-machine sentence and its flag replaced by the cluster nodes (Xeon Gold 6248, whole node, g++ 13.3.0, official Mash and minimap2 binaries), three repeats on three nodes, per-set medians absorbing 6 of 1,353 file-system stalls; shared machine gave the same conclusions. |
+| `manuscript/main.tex` | L143-L144 | NEW | Results 3.1, "Against the original authors' averaging": the supplement's top-x rule (Section B) on the same runs, with the batch 41 numbers. |
+| `manuscript/main.tex` | L242 (now L244) | EDIT | 3.5: the `fast` paragraph's "It has not been timed on a cluster" replaced by its cluster speed-up (1.8 times). |
+| `manuscript/main.tex` | L244, L246, L248 (now) | EDIT | 3.5: "Faster sketching with identical output", "Scaling with read length" and "Choosing between the two versions" rewritten with the cluster numbers (were sandbox numbers marked provisional, with flags); sandbox figures kept as a comparison. The 300-mask rule was checked per set: it picks the faster version on every set on the cluster and is at most 0.098 s (8 %) slower on the sandbox, at 300 masks only. |
+| `manuscript/main.pdf` | - | REBUILT | |
+
+Manuscript doc: the same four paragraphs and the new 3.1 paragraph edited directly; five stale suggestion cards withdrawn and three laid
+again with the cluster numbers (abstract speed sentence, limitations "Speed", open items); two new cards (abstract: "averaging the
+4 longest, as the original supplement did, gives 0.864"; contribution 1: "extending the original authors' average of the top 2 to
+8 matches, evaluated against that rule"). Not yet in the LaTeX: the cards, until accepted.
+
+## Batch 42 - Mash and minimap2 on the real E. coli reads (branch `seed-paper-experiments`, 10 Dec 2026)
+
+Why: Section 3.6 compared LexicHash scores only with each other; the baselines had been run on NCTC alone. These runs need no
+cluster, so they were done before the Aqua shutdown of 17 Dec on the sandbox (two cores, one thread per run).
+
+- `evaluation/results/batch42/` (new): `run_baselines.sh` (runs evaluation/baseline_minimap2.py and baseline_mash.py per set,
+  official minimap2 2.31 and Mash 2.3 binaries), `runs/` (48 CSVs: 12 sets x mixed/fwd x 2 tools), `lexichash_summaries/` (the 12
+  LexicHash per-set summaries from the Aqua real-read run, copied so the comparison is reproducible), `summary.md`,
+  `baselines_all_pairs_long.csv`, README.
+- `evaluation/real_baselines_summary.py` (new): tables of mean AUPRC per read type (mixed: Mash canonical, minimap2 both strands,
+  LexicHash strand-aware; fwd copies in same-strand modes), per-set differences, run times.
+- `manuscript/main.tex`: Section 3.6, new paragraph after the alpha-pool paragraph and new Table `tab:realbase`; Limitations
+  bullet "Not better than Mash or minimap2", one sentence added for real reads.
+- Result (all pairs, theta >= 0.2): HiFi, the all-masks decay is within 0.003 of Mash k=12 (500) and minimap2 on every set
+  (0.992/0.995 against 0.993/0.996 and 0.993/0.996). Nanopore, Mash k=12 (500) beats the all-masks decay by 0.015 (6/6) and the
+  mean of the top 100 by 0.010 (6/6); minimap2 ava-ont (0.990/0.992) beats every LexicHash score by >= 0.036 on every set. Both
+  LexicHash scores beat Mash default k=21 (1,000 hashes) on 6/6 Nanopore sets (+0.019, +0.024).
+- Checks: LexicHash means recomputed from the summaries match Table `tab:real` (0.992, 0.935) and the held-out values (0.995,
+  0.939); minimap2 score is `theta_est`, as on NCTC.
+
+## Batch 43 - bacterial simulations at depth 1 (branch `seed-paper-experiments`, 10 Dec 2026)
+
+Why: P. falciparum could only be simulated at depth 1 and the bacteria at depth 3, so genome and depth were confounded (batch
+26). Run on Aqua before the 17 Dec shutdown: `hpc/submit_simulate.sh --genomes ~/sim_genomes_bact --depth 1 --alphas "5 10 20"
+--out-dir sim_rc_depth1 --walltime 12:00:00` (jobs 2722100-2722111, all finished); archive `lh_results_20261210_1629.tar.gz`.
+
+- `evaluation/results/sim_rc_depth1/per_set/` (new): 60 files, 12 sets (4 bacteria x simulation seeds 1-3), same layout as
+  `sim_rc/per_set` (reads and truth lists left out, as there).
+- `evaluation/compare_sim_depth.py` (new) and `evaluation/results/batch43/summary.md`, `summary_long.csv`: bacteria depth 3,
+  bacteria depth 1 and P. falciparum depth 1 side by side (mixed strands, strand-aware; all pairs and pools alpha 5/10/20).
+- `manuscript/main.tex`: Section 3.4, the sentence "Depth 1 against depth 3 is confounded with the genome; a depth-1 bacterial run
+  would separate them and is prepared but not run." replaced by the result; Methods "Simulated reads" now says depth 1 as a
+  control; Limitations "Reverse complements" bullet mentions the 12 depth-1 sets.
+- Result: depth-1 bacteria (about 370 reads, 0.64 true pairs per read; P. falciparum 0.62) score as at depth 3 over all pairs:
+  max y 0.621 vs 0.609, exp-decay 0.799 vs 0.798, all-masks decay 0.793 vs 0.790 (P. falciparum 0.082, 0.634, 0.689). Alpha-5
+  pool holds 92.0% of true pairs (depth 3: 86.3%; P. falciparum 46.4%). Strand-aware gain +0.433 vs +0.415 (exp-decay, all
+  pairs). So the P. falciparum gap is the genome, not the depth. Still confounded: genome composition with genome size (about
+  1,900 reads per P. falciparum set against 370).
+- Checks: the summary from the repo folders is identical to the one from the raw Aqua archive.
+
+## Batch 44 - the original paper's MinHash comparison checked (branch `seed-paper-experiments`, 12 Dec 2026)
+
+Why: manuscript flag "compare with the original paper's own MinHash comparison before discussing it". The paper (Greenberg et al.
+2023, btad652) was read in full (PubMed Central PMC10628434): Section 3.1 reports +20.9 % AUPRC and +14.7 % AUROC for LexicHash
+over MinHash k=12 at 100 hash functions on 40 NCTC sets, NCTC2218 AUPRC 0.85 vs 0.73 and AUROC 0.98 vs 0.94 (k=10), runs with
+reverse complements added.
+
+- Existing 41-set numbers (authors' code, no reverse complements, all pairs, 100 hashes): LexicHash 0.704, MinHash k=12 0.733;
+  per-set ratio -3.0 % (mean of ratios), -3.9 % (ratio of means), LexicHash ahead on 16/41; AUROC +1.3 %, ahead on 41/41.
+- New `evaluation/results/batch44/`: the authors' code on NCTC2218 with and without reverse complements, scored with the authors'
+  own `metric_utils.py` (README, run.sh, eval.py, output, raw alignment files). Reverse complements on: LexicHash 0.499, MinHash
+  0.446 (AUROC 0.984, 0.934); off: 0.720, 0.770 (0.943, 0.938). The paper's direction appears only with reverse complements on;
+  its AUPRC values are not reproduced in either setting. Cause not found (no fixed seed in the original code; truth file from the
+  Spectral Jaccard Similarity repository, the paper's own may differ).
+- `manuscript/main.tex` Section 3.2, strand paragraph: flag replaced by three sentences with these numbers.
+
+## Literature and analysis - score-aware candidate retrieval (branch `seed-paper-experiments`, 12 Dec 2026)
+
+No experiment, no code change. New file `literature/candidate_retrieval_log.md`: what our C++ and the authors' Python pair
+collection do (traversal, duplicates, the T = alpha*n budget and the Python float-equality budget bug), a per-paper log
+(Fagin-Lotem-Naor 2003 TA read in full; Xiao et al. 2009 top-k set similarity join and Theobald et al. 2004 via fetched full
+text; Akbarinia et al. 2011 corrigendum only; minimap and minimap2 read in full; MMDS ch. 3 and Gionis et al. 1999 via fetched
+full text), and the analysis: TA with level-wise sorted access from the prefix trees and O(1) random access is exact for every
+monotone score; cost O(n m k_max + m |D(d_s)|), not bounded in T for non-max scores; guarantees G1/G2/G3 separated; weaker
+guarantees (exact within C(t), per-run certificate, TA-theta, probabilistic). Second-mask refinement analysed as an LSH
+AND-construction (reduces chance collisions, not repeat/composition collisions).
+
+## Batch 45 - retrieval workload measured on existing data sets (branch `seed-paper-experiments`, 12 Dec 2026)
+
+Measurement only, no method change. New: `evaluation/retrieval_workload.py`, `evaluation/retrieval_workload_summary.py`,
+`evaluation/results/batch45/` (keyscore.c, run_all.sh, per_dataset/*.json for 54 sets, per_dataset_long.csv, per_dataset.md,
+by_kind.md, README). Sketches regenerated with the stored runs' binary and settings (seed 1); stored seed-1 all-pairs AUPRC
+reproduced to 3.3e-16 on 53 sets. `literature/candidate_retrieval_log.md` Section 8 (dated) holds the findings: certificate passes
+on all HiFi and Nanopore sets for every score, fails on CLR for the mean of the top 100 and the all-masks decay at T = 5n (budget
+larger than the true pairs; 99% of true pairs are in grouped pairs, D(14) = 3.0 T); |D| is 1.1-5.5 T except P. falciparum (94 T,
+repeat-like large groups, few heavy masks); work dominated by across-mask rediscovery (76-99.5%) and within-mask nesting
+(80-88%); null-model level prediction not supported (observed 19-32 against 15.5-16.8).
+
+## Audit of batch 45 definitions (branch `seed-paper-experiments`, 12 Dec 2026)
+
+New: `evaluation/audit_retrieval_workload.py` (independent recomputation from sketches by numpy XOR, no prefix trees, no
+keyscore.c). `literature/candidate_retrieval_log.md`: new Section 9 (dated) with the definitions of keys, grades, D, K, E,
+Etree, U, s_T and stop levels; result 54/54 sets with zero mismatches; what the audit does not cover (shared binary and
+definitions; truth, recall, composition not recomputed); and a note that the C++ loop executes sum |g|^2 = 2 Etree + sum |g|
+iterations per level, so Section 8's U counts unordered row pairs, about half the loop iterations. No result changed.
+
+## Literature - Winnowmap and minimap2 read in depth (branch `seed-paper-experiments`, 12 Dec 2026)
+
+New: `literature/winnowmap_minimap2_log.md`. Reading only, no experiments or methods. Sources: Jain et al. 2020 (fetch-tool
+account of full text), Winnowmap v1.0 and current code, Li 2018 (LaTeX source; supplement not read, fetch rate limit), Li 2021
+(LaTeX source), Li 2016, minimap2 v2.31 code and man page. Holds: Winnowmap selection steps, weighting maths (matches
+Efraimidis-Spirakis in v1.0 code), the conservation guarantee's conditions and what it does not cover, occurrence bounds;
+minimap2 filters (-f global per index part, --q-occ-frac query, -e rescue off in ava), chaining recurrence and the code's
+different heuristic and gap cost, ava skips primary selection; seven paper/code discrepancies; the six LexicHash comparison
+answers; side-by-side table; six unresolved questions.
+
+## Winnowmap/minimap2 log, Addendum 1 (branch `seed-paper-experiments`, 12 Dec 2026)
+
+`literature/winnowmap_minimap2_log.md`: the original text is kept; pointers "[... Addendum 1, An]" were added at 15 statements, plus
+a new dated section, Addendum 1 (A1-A12). It covers:
+- the hash as a deterministic stand-in for the weighted-order model;
+- Bloom false positives changing sampling but not the guarantee;
+- the anchor bound narrowed to per query, per index part, ava only;
+- chaining described as an objective vs an approximate search;
+- the Winnowmap v2 cutoff checked in code (5000, no preset override, both seeding paths);
+- the positional convention and anchor-span wording;
+- the minimap2 supplement (= man page 2.9-r746) read, revising discrepancies 4 and 6;
+- the three-case chaining table;
+- G1-G3 after downstream filtering;
+- questions reprioritised;
+- Winnowmap2 read (MCAS);
+- a revised summary.
+
+## Winnowmap/minimap2 log, Addendum 2 (branch `seed-paper-experiments`, 12 Dec 2026)
+
+`literature/winnowmap_minimap2_log.md`: 7 pointers added (A4, A5, A8, A11 x3, A12) and a new dated section, Addendum 2 (B1-B7):
+- B1: MCAS scoped to allelic bias in read-to-reference mapping; the candidate wording narrowed to initial all-vs-all pair
+  generation.
+- B2: identical copies qualified to substrings entirely inside indistinguishable copies.
+- B3: colinearity vs overlap validation.
+- B4: Winnowmap occurrence defaults pinned by tag. v1.0 has no cap; v1.01 caps map-ont at 1e-5; 5000 from commit e4e65c0
+  (v1.1 on, incl. the evaluated v2.03 and master 72403b3). Winnowmap2's "Winnowmap v1.01" comparator is therefore not the
+  unmasked v1.0 for ONT.
+- B5: objective / search / reported result kept apart.
+- B6: exact MCAS complexity vs the unbounded practical heuristic.
+- B7: Winnowmap2's evidence boundary.
+
+## Batch 46 - P. falciparum large groups and selected positions (branch `seed-paper-experiments`, 12 Dec 2026)
+
+Measurement only, no method change.
+
+New files:
+- `evaluation/pf_groups/sketch_positions.cpp`: reconstructs selected positions by compiling sketch-speed `lexic_hash.cpp`
+  unchanged and calling its own selection functions; checked equal to all 2,000,000 stored values.
+- `evaluation/pf_groups/pf_groups_analysis.py`
+- `evaluation/results/batch46/`: README, notebook with every cell, tables, examples, figure.
+
+`literature/candidate_retrieval_log.md`:
+- Section 8: one pointer added, withdrawing the batch-45 low-complexity / repeat-like split. The values had been decoded as
+  mask ranks; they hold raw base codes.
+- New dated Section 10 with measured / interpretation / unresolved.
+
+Main numbers:
+- sightings: 69.1% composition, 16.6% unexplained, 10.3% over-represented, 2.5% low complexity, 1.4% recorded overlap,
+  0 with a supported alignment otherwise;
+- for true pairs, 92.3% of matching masks lie inside both reads' overlap;
+- 67-86% of unsupported keys match in only one mask.
+
+## Batch 46, Addendum 1 (branch `seed-paper-experiments`, 12 Dec 2026)
+
+`evaluation/results/batch46/README.md`: original text kept; 8 pointers and a dated Addendum 1 (D1-D6) added.
+- D1: offset coherence made the central finding, always shown with the share of keys that have >= 2 matching masks.
+- D2: composition stated as an association; the null simulation not run.
+- D3: the geometric bound withdrawn. Paper (main text) on truth and downsampling cited; Supplementary B not read (rate limit).
+  Truth-file checks added: 6,220 self lines; 8,424 recorded pairs with short alignments (median 2.0 kb); strong chains imply
+  29 Mb.
+- D4: dataset-calibrated supported-chain criterion, with Wilson intervals.
+- D5: denominators, padded cells and repeat wording clarified.
+- D6: positional audit: coherence stratified by match count and longest prefix, with a chance baseline;
+  cross-validated logistic AUPRC 0.962 -> 0.969 overall, 0.754 -> 0.803 at 2-9 matching masks.
+
+New files: `batch46_addendum1.ipynb`, `coherence_stratified.csv`; `unfiltered_alignment_check.csv` updated with intervals.
+`literature/candidate_retrieval_log.md` Section 10: pointer to the addendum.

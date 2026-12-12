@@ -1,0 +1,11 @@
+set,pairs,any_chain,chain_score_median,score_ge1000_overlap_like,supported_count,ci_low,ci_high
+control_truth,300,0.997,3849.0,0.807,242,0.7582,0.8474
+control_random,300,0.837,345.0,0.017,5,0.0071,0.0384
+recorded_overlap,300,0.997,1749.0,0.583,175,0.5268,0.6377
+missed_overlap,35,1.0,433.0,0.057,2,0.0158,0.1861
+shared_repeat_aligned,300,0.993,543.5,0.05,15,0.0305,0.0808
+ambiguous,300,0.967,466.5,0.03,9,0.0159,0.056
+low_complexity,300,0.773,389.0,0.003,1,0.0006,0.0186
+repeat_unaligned,300,0.96,464.0,0.02,6,0.0092,0.0429
+composition,300,0.973,415.0,0.007,2,0.0018,0.024
+unexplained,300,0.98,391.0,0.007,2,0.0018,0.024

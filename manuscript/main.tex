@@ -1,0 +1,386 @@
+% LaTeX draft of the LexicHash manuscript.
+% Source: the manuscript doc (Claude Docs, slug 0e994940-47ab-42ca-9f39-925235fcdaa8), revision 32, 8 Dec 2026.
+% Every number below is copied from that doc; the doc stays the master copy until the authors decide otherwise.
+% \flag{...} marks an open question or unchecked item: it prints in red. To hide all flags, uncomment the \renewcommand below.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\flag}[1]{\textcolor{red}{[FLAG: #1]}}
+% \renewcommand{\flag}[1]{}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\Ecoli}{\textit{E.~coli}}
+\newcommand{\Pf}{\textit{P.~falciparum}}
+
+\title{LexicHash: C++ reimplementation and improved pair scoring\\for long-read overlap detection\flag{working title}}
+\author{Anumita P.$^{1}$ \and Shreyas Bargale$^{2}$\flag{author order, names and affiliations to be confirmed}\\[4pt]
+\small $^{1}$Department of Biotechnology and Department of Data Science and\\ \small Artificial Intelligence, IIT Madras, Chennai, India\\
+\small $^{2}$\flag{affiliation}}
+\date{Draft of 8 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A new scoring rule for LexicHash raises its accuracy for long-read overlap detection, without a choice of $k$. On 41 bacterial PacBio Sequel data sets (NCTC), mean area under the precision-recall curve (AUPRC) rises from 0.776 with the original score (the longest match over 500 masks) to 0.914 with the mean of the 100 longest matches. A classifier trained on the same 500 match lengths reaches 0.924, which we treat as a ceiling for this feature set. On simulated reads with half of the true overlaps on opposite strands, strand-aware reverse-complement scoring raises AUPRC from 0.36 to 0.74. We also provide a C++ reimplementation and an evaluation protocol with exact truth. Against the original software on the same data, over all read pairs, the new scores beat Mash at 100 hash functions per read (0.853 against 0.746) and tie it at 500 (0.950 against 0.947), but every LexicHash setting trails the all-against-all mode of minimap2 (0.990). We found no accuracy gain from spending the same 500 masks on several scales, and we make no claim of a faster algorithm. On real \Ecoli\ reads, strand-aware scoring adds 0.28 (HiFi) and 0.43 (Nanopore) AUPRC, and a score over all 500 masks reaches 0.992 on HiFi reads, where the top-100 scores saturate at 0.790; we chose that score after seeing these results, and a held-out check on six new sets confirms it ($+0.178$ HiFi, $+0.024$ Nanopore over the default). Four base orders instead of 24 lose nothing. Compressing homopolymers helps on NCTC ($+0.011$) and on simulated reads with many homopolymer errors. An edit-tolerant match length raises AUPRC by 0.04 to 0.07 at 15\% simulated error when all pairs are scored, but by only about 0.01 on the candidate pool. At 15\% error, substitutions are harder for the method than indels.
+\end{abstract}
+
+\section{Introduction}
+
+LexicHash \citep{greenberg2023lexichash} finds overlapping long reads without choosing a $k$-mer length, but its score for a read pair uses only one of its 500 match lengths. Each of 500 random masks defines its own order on the four bases. Under a mask, a read's sketch is its lexicographically first substring (up to 32 bases), and the match length $y$ of two reads is the length of their shared prefix. The original method ranks a pair by the largest $y$ over all masks and finds candidate pairs with a prefix tree.
+
+The largest of 500 match lengths is a noisy summary. On noisy reads a few chance matches can outrank a true overlap. We ask whether the other 499 values carry usable information, and whether the method survives two practical tests: reads from both strands, and a fixed budget of masks.
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item A score that uses many match lengths (exponential decay over the top 100, or their mean), evaluated on 41 NCTC data sets with bootstrap intervals over data sets.\flag{the original supplement (Section B) already averaged the top 2--8 match lengths in its strobemers comparison; cite it and present our scores as extending it}
+  \item A learned pair classifier on 25 summaries of the 500 match lengths, with its calibration and its transfer to unseen data sets; used as an upper bound.
+  \item A C++ reimplementation, and a check of the original code's pair cap ($\alpha$ times the number of reads).
+  \item Two exact accelerations of sketch construction, a bitmap first phase and a truncated suffix array searched once per mask, with their costs derived from the code, output byte-identical to the reference on every data set, scaling tests on reads of 1 to 100\,kb, and a measured choice between them by number of masks.
+  \item Strand-aware scoring of reverse complements, tested on simulated reads with exact truth.
+  \item Tests on real \Ecoli\ HiFi and Nanopore reads with mapping-based truth, which show that the original score saturates on accurate reads and that a score over all masks does not.
+  \item Experiments on error type, homopolymers and an edit-tolerant match length, with the decision rules fixed before the results, and a simulation that explains why substitutions are the harder error.
+  \item A comparison with original software only, on the same reads and truth: the authors' Python LexicHash, Mash 2.3 \citep{ondov2016mash} and minimap2 2.31 \citep{li2018minimap2}, with run time and memory.
+  \item Negative results we report as findings: no accuracy gain from splitting a fixed mask budget across scales, none from all 24 base orders over four cyclic ones, and no speed advantage of the C++ code that we can defend.
+\end{itemize}
+
+\section{Methods}
+
+All comparisons use the same 500 masks, the same candidate pairs and the same truth; only the score changes.
+
+\paragraph{Data and truth.} Forty-one NCTC bacterial data sets of PacBio Sequel reads, about 1,000 reads each (1,001 to 1,006). Two reads are a true pair when their overlap fraction is at least 0.2. The ground truth comes from the Spectral Jaccard Similarity repository \citep{baharav2019sjs}, which has no strand column.\flag{cite the NCTC 3000 project and the exact repository of the truth files}
+
+\paragraph{Sketches and pools.} The C++ program makes 500 sketches per read (up to 32 bases, at least 14) and finds candidate pairs with a prefix tree, at most $\alpha$ times the number of reads. We score two pools: the $\alpha=5$ candidates of that program (the pipeline pool), and all pairs whose largest match length is at least 14.
+
+\paragraph{Sketch construction.} For each mask the program picks one start position $i < L - 14$ in a read of length $L$ and stores the 32 bases from there. Bases are coded A\,0, T\,1, G\,2, C\,3. At depth $j$ the mask entry $m_j$ ranks base $b$ as $(b - m_j) \bmod 4$, so the preferred base $m_j$ ranks first. The original paper \citep{greenberg2023lexichash} describes the ranks with XOR and another base code; we describe the code, which produced every result here. A substring that ends before depth $j$ counts as worse than any base. The chosen start is the one whose substring is smallest under these ranks, and among starts identical over 32 bases it is the leftmost. In the reference implementation (our C++ port of the original search, \code{-{}-sketch\_impl ref}), a first phase keeps the starts whose bases equal the preferred bases at depths $0, 1, \ldots$ for as long as any start does, and stops early when one start is left; a second phase compares the remaining starts rank by rank. The sketch is the 32 bases of the chosen start, padded after the read end with a base set by the mask. Two padded sketches can share padding, so padding can add to a match length $y$. With $m$ masks the reference costs $O(mL)$ per read on random-like sequence, because the first phase examines every start, and $O(mLK)$ in the worst case ($K = 32$), for example a homopolymer, where every start survives to depth $K$.
+
+\paragraph{Bitmap first phase.} For each read, one bitmap per base marks where that base occurs; it is built once in $O(L)$ and shared by all masks. The starts that still match after depth $j$ are $S_j = S_{j-1} \wedge (B_{m_j} \gg j)$, 64 starts per machine word: bit-parallel matching \citep{baezayates1992shiftor} applied one position at a time. Only the first phase changes. The starts left when no start has the preferred base go to the reference's second phase unchanged, so the bitmap version keeps the reference's $O(LK)$ worst case per mask, although its first phase costs only $O((L/w)\,d)$ word operations, where $w = 64$ and $d$ is the depth reached (about $\log_4 L$ on random-like sequence).
+
+\paragraph{Truncated suffix array.} For each read and strand, the valid starts are sorted once by their first 32 bases, held as a 64-bit key with 2 bits per base; a substring that ends early is filled with zeros and placed before equal keys by its length. This is a sorted form of the $k$-truncated suffix tree \citep{na2003tst}, restricted to the valid starts. The starts that share any prefix form one contiguous range, whatever order is later used to choose among them \citep{abouelhoda2004esa}. Each mask is answered by a walk from the whole range. At depth $j$ the walk skips the one start, if any, whose substring ends at that depth, splits the range into at most four child ranges by binary search, and enters the one whose base ranks best under $m_j$. It stops when one start is left or after 32 bases. Starts still tied after 32 bases all have length 32, and the sort orders them by start, so the first is the leftmost, as in the reference. The sketch depends only on the walk's path, so no list of occurrences is stored. Building costs $O(L \log L)$; a walk costs $O(\log^2 L)$ on random-like sequence, where the range at depth $j$ holds about $L/4^{j+1}$ starts, and $O(K \log L)$ at worst. The index takes 13 bytes per start, and about 16 more per start during the sort.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{llll}
+\toprule
+Implementation & Build per read & Per mask, random-like & Per mask, worst case\\
+\midrule
+Reference (\code{ref}) & none & $O(L)$ & $O(LK)$\\
+Reference rewritten (\code{fast}) & none & $O(L)$, smaller constant & $O(LK)$\\
+Bitmap first phase (\code{bitmap}) & $O(L)$ & $O((L/w)\log L)$ & $O(LK)$\\
+Truncated suffix array (\code{sa}) & $O(L\log L)$ & $O(\log^2 L)$ & $O(K\log L)$\\
+\bottomrule
+\end{tabular}
+\caption{Costs derived from the code, for one read of length $L$ and one strand. Random-like means independent, uniform bases; $K = 32$, $w = 64$. Writing each sketch costs $O(K)$ more in every version, and reverse complements double every cost.}
+\label{tab:sketchcost}
+\end{table}
+
+\paragraph{Checks of identical output.} The reference is the specification: a faster version must reproduce its output byte for byte. Three checks apply. First, 84,000 random (sequence, mask) pairs, over seven settings of the minimum and maximum match length, cyclic and permutation masks, and nine kinds of sequence (random, homopolymers, tandem repeats, preferred strings at the start or at the read end, two-letter reads). In these, the bitmap first phase must return the reference's candidates and depth, and the suffix-array walk the reference's start position: the same sketch is not enough, because tied starts share a sketch. Second, end-to-end runs on synthetic reads. Third, \code{sketches.txt} and \code{pairwise\_results.txt} on the 41 NCTC sets, with and without reverse complements, at 500 masks.
+
+\paragraph{Timing of the sketching versions.} Whole runs are timed from the kernel's accounting of the child process (wall time, CPU time, peak memory) on one thread, without reverse complements, with mask seed 1. A sketch-only benchmark times index building and the search per mask on reads of 1 to 100\,kb of six kinds: independent uniform bases; a biased composition (A and T 0.4 each, G and C 0.1 each); prefixes of NCTC1080 reads, up to 20\,kb; an exact tandem repeat of a 7-base unit; the same with 1\% substitutions; and one base repeated. It uses 100 masks and three repeats, and fits the slope of log time against $\log L$. The timings reported here come from dedicated nodes of the IIT Madras Aqua cluster (Intel Xeon Gold 6248, 2.5\,GHz; a whole node reserved per job; g++ 13.3.0; official Linux binaries of Mash 2.3 and minimap2 2.31), with each of three repeats on a different node. For each data set the median of the three repeats is used; it absorbs the few runs that waited on the shared file system (6 of 1,353, all on two data sets, with wall time more than 1.5 times CPU time). The same runs on a shared two-core virtual machine gave the same conclusions.
+
+\paragraph{Scores.} Let $y_{(1)} \ge y_{(2)} \ge \dots$ be the 500 match lengths of a pair, sorted.
+\begin{itemize}
+  \item Max $y$ (original): $y_{(1)}$.
+  \item Exponential decay with rate $\delta$ over the top $m$ ranks: $\sum_{r=1}^{m} (1-\delta)^{r-1}\, y_{(r)}$. The default is $\delta = 0.1$, $m = 100$; ``all masks'' is $\delta = 0.02$, $m = 500$.
+  \item Mean of the top 100: $\frac{1}{100}\sum_{r=1}^{100} y_{(r)}$.
+  \item Count of masks with $y \ge 14$.
+\end{itemize}
+
+\paragraph{Learned scorer.} Binary log-loss on the label ``true overlap'', trained on candidate pairs of other data sets (about 200,000 rows). Inputs are 25 summaries of the sorted match lengths plus the two read lengths. We compare logistic regression, gradient boosting (depth 4, 200 iterations) and a small multilayer perceptron (64 and 32 units), always leaving out the test data set. The predicted probability is the score.
+
+\paragraph{Reverse complements.} Candidate pairs are found on both the reads and their reverse complements. For a pair on the same strand, $y$ is taken from rows $(a, b)$ and $(a', b')$; for opposite strands from $(a, b')$ and $(a', b)$, whichever is larger per mask ($a'$ is the reverse complement of $a$).
+
+\paragraph{Metrics.} AUPRC is primary. We also report the Spearman correlation between score and overlap fraction among true pairs, and the overlap of the top 1,000 pairs with the 1,000 largest true overlaps. Differences are paired over data sets, with 95\% bootstrap intervals (10,000 resamples of data sets).
+
+\paragraph{Baselines.} Every baseline is the original software, unmodified: minimap2 2.31 \citep{li2018minimap2} (all-against-all presets \code{ava-pb} and \code{ava-ont}, no base-level alignment), Mash 2.3 \citep{ondov2016mash} (\code{mash sketch -i -n}, \code{mash dist}; $k = 12$, 14, 16 and 21; 100, 500 and 1,000 hashes) and the LexicHash authors' Python code for LexicHash and MinHash (github.com/gcgreenberg/LexicHash, commit 39eb919, run through its \code{run\_module.py}; the copy in our repository differs from upstream and is not used). Scores are the tools' own: for minimap2 the overlap fraction from the reported coordinates (the number of matching bases gives 0.970), for Mash the shared-hash fraction, and for the authors' code the score column of its output. Pairs a tool does not report score 0. Run times are for one thread on one machine.\flag{name the machine and CPU}
+
+\paragraph{Simulated reads.} PBSIM3 \citep{ono2022pbsim3} (error-HMM model, depth 3, and depth 1 as a control, mean read length 12\,kb) on four reference genomes (\Ecoli\ K-12, \textit{B.~subtilis} 168, \textit{P.~aeruginosa} PAO1, \textit{S.~aureus} NCTC 8325), three seeds each, with truth from the simulated positions. A single-strand copy of each set serves as control.\flag{reference accessions of the four genomes and the \Pf\ genome}
+
+\paragraph{Real reads.} \Ecoli\ K-12 MG1655 PacBio HiFi reads (barcode bc2008) \citep{pacbio2021microbial} and Loman Nanopore 2D reads \citep{zenodo1172816}. Three windows of about 0.9\,Mb per read type give sets of about 1,000 reads at depth 10. Truth comes from mapping the reads to the reference (unique hits only, mapping quality at least 20, at least 80\% of the read aligned); a pair is true when its overlap fraction is at least 0.2. Six further held-out sets use windows shifted by half a window spacing and exclude every read of the first sets. Each set is scored as sequenced and as a forward-strand copy.
+
+\paragraph{Mask variants.} The default masks are four cyclic orders of the bases. We also drew each position's order from all 24 permutations of the four bases, and compared nested subsets of 100, 250, 500, 750 and 1,000 masks from one draw per seed. Five data-informed mask constructions were tried earlier on NCTC1080 only (course report of May 2025; not re-run here): half random masks and half substrings sampled from the reads; masks drawn with inverse $k$-mer frequency; GC-aware sampling from a high-GC and a low-GC group; substrings mutated at 10\% per base; and a buffer of initial sequences (30\% of the masks) with random masks (70\%).
+
+\paragraph{Error, homopolymer and edit-tolerance experiments.} The plan and its decision rules were written before any result. E1: random 2,000\,bp sequences mutated at 2 to 20\% total error with a substitution share of 0 to 100\% (the rest split evenly into insertions and deletions), three mask seeds, related pairs against 100,000 unrelated pairs. E2: nine simulated read sets (total error 5, 10 and 15\%; substitution share 0, 50 and 100\%), one mask seed. E3: reads left raw, homopolymer-compressed (\code{hpc}) or with runs capped at two bases (\code{cap2}), with truth taken from the original reads, on 10 NCTC sets and on nine simulated sets whose share of homopolymer errors is 0, 0.5 or 0.8. The simulated genome is random, 1.2\,Mb, without repeats.
+
+\paragraph{Mechanism of the error-type gap.} A Python sketcher that reproduces the C++ sketches exactly (3,000 of 3,000 values checked) records, for each mask, where each sequence's anchor (its selected substring) starts and which edits fall into it. With predictions written before the run, it splits $P(y \ge 14)$ into anchor agreement (both sequences select the homologous substring) and the length of the match that follows. Ablations replace the masks by a random hash (splitmix64 \citep{steele2014splitmix}, 600 pairs per cell), the random source by one without homopolymer runs, and independent indels by indels clustered in runs.
+
+\paragraph{Edit-tolerant match.} Sketches hold the real bases, so a match length can be recomputed afterwards. The tolerant length is the shared prefix plus the longest continuation of both sequences after one substitution, insertion or deletion, counted only if that continuation is at least 0, 4 or 8 bases long. It was tested on four simulated sets (total error 5 and 15\%; 20\% and 100\% substitutions) with mask seeds 1 and 2. Candidate pairs remain those of the exact C++ run.
+
+\section{Results}
+
+Using the mean of the 100 longest match lengths lifts mean AUPRC from 0.776 to 0.914 on 41 NCTC data sets, and a classifier on the same lengths adds about 0.009 more.
+
+\subsection{Scoring rules (41 NCTC data sets, pipeline pool)}
+
+\begin{table}[h]
+\centering
+\caption{Scores on 41 NCTC data sets, pipeline pool ($\alpha = 5$).}
+\label{tab:scores}
+\begin{tabular}{lccc}
+\toprule
+Score & AUPRC & Spearman (true pairs) & Top-1,000 overlap \\
+\midrule
+Max $y$ (original) & 0.776 & 0.173 & 0.328 \\
+Exponential decay (0.1, top 100) & 0.899 & 0.357 & 0.463 \\
+Mean of the top 100 & 0.914 & 0.488 & 0.528 \\
+Learned (LR, GB, MLP)$^{a}$ & 0.924--0.925 & 0.54--0.57 & 0.538--0.558 \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize $^{a}$Logistic regression, gradient boosting, multilayer perceptron.}
+\end{table}
+
+The learned scores beat the mean of the top 100 by $+0.008$ to $+0.009$ AUPRC (95\% interval $+0.007$ to $+0.011$), on 40 or 41 of 41 data sets. Adding the read lengths gains about 0.001. Training on 2 to 29 data sets gives the same score on 12 held-out sets (0.906 to 0.908), so more NCTC training data does not help. The probabilities are calibrated: in the $\alpha=5$ pool the mean predicted probability is 0.609 and the observed fraction of true pairs is 0.609 (expected calibration error 0.029). Keeping pairs with probability of at least 0.5 gives precision 0.942 and recall 0.872 of all true pairs.
+
+\paragraph{Against the original authors' averaging.} In its comparison with strobemers, the original supplement \citep[Section B]{greenberg2023lexichash} already scored pairs by the mean of the $x$ largest match lengths, with $x = 2$, 3, 4 and 8 for 100, 200, 500 and 1,000 masks, to damp chance matches from short repeats. Our scores extend that rule from a few matches to 100, so we scored the rule on the same runs (mask seeds 1 to 3, all 41 NCTC sets). At 500 masks in the $\alpha=5$ pool, the authors' rule (mean of the top 4) already raises mean AUPRC from 0.776 to 0.864. The mean of the top 100 reaches 0.914, which is $+0.051$ above the rule (95\% interval $+0.044$ to $+0.058$, better on 41 of 41 sets), and exp-decay 0.899 ($+0.035$, $+0.030$ to $+0.041$, 41 of 41). Over all pairs the gains over the rule are $+0.039$ (36 of 41) and $+0.041$ (41 of 41). At 100 masks the rule (mean of the top 2) gives 0.749 in the pool and 0.793 over all pairs, and exp-decay adds $+0.047$ and $+0.061$ (41 of 41 each); the mean of the top 100 falls below the rule over all pairs (0.612), because with 100 masks it averages every mask. So 64\% to 72\% of the gain over max $y$ in the pool at 500 masks comes from averaging a few top matches, as the original authors did, and the rest from using many more; the mean of the top 8 lies in between (0.889).
+
+\subsection{Comparison with the original code, Mash and minimap2 (41 NCTC data sets)}
+
+Every baseline is the original software, unmodified, on the same reads and truth: the authors' Python LexicHash (upstream commit 39eb919), Mash 2.3 and minimap2 2.31. Table~\ref{tab:baselines} gives mean AUPRC over all read pairs; the column is the sketch size (masks or hash functions per read). Figure~\ref{fig:baselines} shows the same comparison per data set, and Figure~\ref{fig:pr} the precision-recall curves of two sets.
+
+\begin{table}[h]
+\centering
+\caption{Mean AUPRC over all read pairs of 41 NCTC data sets, by sketch size per read.}
+\label{tab:baselines}
+\begin{tabular}{lccc}
+\toprule
+Method & 100 & 500 & 1,000 \\
+\midrule
+LexicHash, authors' code (max $y$) & 0.704 & 0.797 & \\
+MinHash, authors' code, $k=12$ (best of $k=7$--16) & 0.733 & & \\
+LexicHash C++, max $y$ & 0.716 & 0.799 & \\
+LexicHash C++, exp-decay (0.1, top 100) & 0.853 & 0.941 & \\
+LexicHash C++, mean of the top 100 & 0.612 & 0.939 & \\
+LexicHash C++, exp-decay (0.02, all masks) & 0.779 & 0.950 & \\
+LexicHash C++, count of $y \ge 14$ & 0.742 & 0.932 & \\
+Mash $k=12$ & 0.746 & 0.947 & 0.963 \\
+Mash $k=14$ & 0.715 & 0.929 & 0.952 \\
+Mash $k=21$ (default) & 0.431 & 0.780 & 0.856 \\
+minimap2 \code{ava-pb} (no sketch) & 0.990 & & \\
+minimap2 \code{ava-ont} (no sketch) & 0.974 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At 100 per read, the setting of the original paper, exp-decay (0.1, top 100) beats Mash $k=12$ by 0.107 (interval $+0.095$ to $+0.120$; better on 41 of 41) and the authors' LexicHash by 0.149. The mean of the top 100 falls to 0.612 there, because with 100 masks it averages every mask. At 500, the best new score ties Mash $k=12$ ($+0.003$, interval $-0.002$ to $+0.011$; better on 17 of 41), and Mash with 1,000 hashes reaches 0.963. minimap2 beats every LexicHash setting on all 41 sets (best LexicHash minus minimap2 \code{ava-pb}: $-0.040$, interval $-0.045$ to $-0.036$). Our C++ max $y$ matches the authors' code ($+0.001$ at 500, interval $-0.003$ to $+0.006$). Mash's $k=12$ is the best of the four $k$ values tried, chosen after seeing the results, which favours Mash.
+
+The NCTC truth lists same-strand overlaps only, so every method runs without reverse complements (minimap2: same-strand hits only; Mash: \code{-n}; authors' code: \code{-{}-no\_rc}). With opposite-strand hits counted, minimap2 drops to 0.66 on NCTC1080: those hits are real overlaps that this truth does not list. The authors' own MinHash at 100 hash functions, run at $k = 7$ to 16 (the range of the original paper), reaches 0.733 at its best $k$ (12; 0.737 if $k$ is chosen per data set with the truth). Exp-decay (0.1, top 100) beats it by 0.121 (interval $+0.106$ to $+0.137$; better on 41 of 41). The original LexicHash score does not: the authors' code reaches 0.704, and our C++ max $y$ differs from MinHash $k=12$ by $-0.017$ (interval $-0.041$ to $+0.008$). The best $k$ was chosen after seeing the results, which favours MinHash. The original paper reports, at 100 hash functions, a mean AUPRC 20.9\% higher for LexicHash than for MinHash $k=12$ on 40 NCTC sets, and 0.85 against 0.73 on NCTC2218 \citep{greenberg2023lexichash}. On the same reads and truth the authors' code puts LexicHash 3\% to 4\% below MinHash $k=12$ (mean of per-set ratios and ratio of means; ahead on 16 of 41 sets; AUROC 1.3\% above, ahead on 41 of 41). The paper's runs add reverse complements; on NCTC2218, scored with the authors' own evaluation code, that setting gives 0.499 against 0.446 (AUROC 0.984 against 0.934, close to the paper's 0.98 and 0.94), and without reverse complements 0.720 against 0.770. The paper's direction thus appears only with reverse complements on, where the opposite-strand pairs that the code reports count as false, and neither setting gives its AUPRC values; we could not find the cause.
+
+With the truth threshold at 0.1 or 0.3 instead of 0.2 (all methods re-run, mask seed 1), the conclusions hold. At 100 per read exp-decay (0.1, top 100) beats Mash $k=12$ on 41 of 41 sets at every threshold ($+0.125$, $+0.107$ and $+0.091$ at 0.1, 0.2 and 0.3) and beats the authors' LexicHash by more as the threshold rises ($+0.126$ to $+0.171$). minimap2 beats every LexicHash setting, and Mash with 1,000 hashes beats our best 500-mask score (39 of 41 sets), at every threshold. Only the tie at 500 moves: the all-masks decay minus Mash $k=12$ is $+0.009$ (interval $+0.003$ to $+0.016$) at 0.1, $+0.004$ ($-0.001$ to $+0.011$) at 0.2 and $+0.000$ ($-0.005$ to $+0.009$; better on 12 of 41) at 0.3, and the top-100 decay falls from $+0.015$ to $-0.022$. Our C++ max $y$ matches the authors' code at every threshold.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_baselines_sketch_size.png}
+\caption{\textbf{a}, Mean AUPRC over the 41 NCTC sets against hashes (masks) per read, for two decay scores, Mash $k=12$ and the authors' LexicHash, with minimap2 as a line (95\% bootstrap intervals over sets). \textbf{b}, \textbf{c}, Per-set AUPRC, ours against Mash, at 100 and 500 per read.\flag{labels and caption to be revised with the authors}}
+\label{fig:baselines}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_pr_curves.png}
+\caption{Precision-recall curves on NCTC2218 (the original paper's example) and NCTC4672 (the hardest set for our best score): our two decay scores, Mash $k=12$ (500 hashes), the authors' LexicHash (500 masks) and minimap2 \code{ava-pb}; mask seed 1.\flag{labels and caption to be revised with the authors}}
+\label{fig:pr}
+\end{figure}
+
+\subsection{One budget of 500 masks on several scales}
+
+A scale of $K$ bases is the first $K$ bases of the scale-32 sketch, so every split of the masks is computed exactly from one run (checked against separate runs). No mix of scales beats a single scale (Table~\ref{tab:scales}).
+
+\begin{table}[h]
+\centering
+\caption{AUPRC of mask budgets split across scales (500 masks, 41 NCTC sets, pipeline pool).}
+\label{tab:scales}
+\begin{tabular}{lcc}
+\toprule
+Configuration & Exp-decay & Mean of the top 100 \\
+\midrule
+Single scale 32 & 0.899 & 0.914 \\
+Single scale 16 & 0.914 & 0.917 \\
+100 masks at 32 and 400 at 16 & 0.913 & 0.916 \\
+250 masks at 32 and 250 at 16 & 0.908 & 0.907 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every mix is worse than single scale 16 (differences $-0.0008$ to $-0.0205$; a mix wins on at most 5 of 41 data sets). A scale of 64 on 8 data sets is no better than 32. The earlier gain of a multi-scale run came from using more masks.
+
+\subsection{Reverse complements (simulated reads, 12 data sets, pipeline pool)}
+
+About 50\% of the true pairs are on opposite strands. Table~\ref{tab:rc} gives AUPRC with exponential decay (mean of the top 100 in brackets).
+
+\begin{table}[h]
+\centering
+\caption{Reverse-complement handling on 12 simulated bacterial sets.}
+\label{tab:rc}
+\begin{tabular}{lcc}
+\toprule
+Setting & Reads as sequenced & Single-strand copy \\
+\midrule
+No reverse complements & 0.361 (0.347) & 0.726 (0.717) \\
+Forward rows only & 0.531 (0.547) & 0.752 (0.751) \\
+Strand-aware & 0.744 (0.770) & 0.744 (0.770) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Strand-aware scoring gains $+0.383$ (interval $+0.376$ to $+0.390$) with exponential decay and $+0.422$ with the mean of the top 100, on 12 of 12 data sets. Its score does not depend on the strand a read was written in (largest difference $3\times10^{-6}$). Part of its small gain on single-strand reads ($+0.018$ to $+0.053$) comes from taking the larger of two match lengths per mask.
+
+Three simulated \Pf\ sets (depth 1, mixed strands) agree: strand-aware scoring gains $+0.196$ (exponential decay) and $+0.213$ (mean of the top 100) in the $\alpha=5$ pool, and $+0.375$ and $+0.435$ over all pairs, while max $y$ gains only $+0.041$ and $+0.048$. For this AT-rich, repetitive genome the pool of five pairs per read is the bottleneck. The four bacteria simulated at depth 1 as well (three seeds each, about 370 reads and 0.64 true pairs per read, against 0.62 for \Pf) score as at depth 3: over all pairs, max $y$ 0.621 against 0.609, exponential decay 0.799 against 0.798, decay over all masks 0.793 against 0.790, against 0.082, 0.634 and 0.689 for \Pf; the $\alpha=5$ pool holds 92.0\% of their true pairs against 46.4\% for \Pf, and strand-aware scoring gains as much as at depth 3 ($+0.433$ against $+0.415$, exponential decay, all pairs). The \Pf\ gap therefore comes from the genome, not the depth. A \Pf\ set still has five times more reads than a bacterial set at the same depth (about 1,900 against 370, from the larger genome), so these runs do not separate the genome's composition from its size.
+
+\subsection{Run time}
+
+The C++ program uses 8\% to 15\% less CPU time than the Python code on one CPU (84.4 against 98.1 CPU-minutes for 126,620 \Ecoli\ reads), but with 40 processes the Python code is as fast (2.7 against 3.1 minutes). We therefore make no speed claim for the C++ code. On the 41 NCTC data sets (one thread, 500 masks, no reverse complements), our C++ code took a median 38.5\,s against 34.1\,s for the authors' Python LexicHash (24.1\,s with the faster sketching below), with 41 against 153\,MB of memory; minimap2 took 2.5\,s and Mash ($k=12$, 500 hashes) 7.0\,s. The original paper reports 100.1 CPU-minutes for LexicHash and 339.3 for its MinHash on \Ecoli; the authors themselves say their MinHash is a Python implementation that ``could be optimized'' \citep{greenberg2023lexichash}, so absolute times are not directly comparable.
+
+Where the time goes: on NCTC1080 (1,003 reads, 500 masks, one thread) sketching took about 57\,s in an instrumented run on a shared CPU, 99.7\% of it in the search for the start positions of each read's first substring; the prefix tree took 0.28\,s and the pair aggregation under 0.1\,s. A rewritten candidate search (\code{-{}-sketch\_impl fast}; the original stays as \code{ref}) cut sketching time from 41.0 and 41.6\,s to 21.7 and 24.1\,s in two runs each, with byte-identical \code{sketches.txt} and \code{pairwise\_results.txt}. On dedicated cluster nodes it is 1.8 times faster than the reference (next paragraph); the default is still \code{ref}.
+
+\paragraph{Faster sketching with identical output.} Two further implementations find the same lexicographic minimum without one scan of the read per mask: a bitmap version, in which the candidate start positions under each mask are a bitmap combined word by word, and a suffix-array version, in which each read's valid start positions are sorted once and each mask is answered by a walk of at most 32 steps. Both give byte-identical \code{sketches.txt} and \code{pairwise\_results.txt} to the reference on all 41 NCTC sets, with and without reverse complements, and pass 84,000 randomised checks, also on the cluster nodes. On dedicated cluster nodes (one thread; for each data set the median of three repeats, then the median over the 41 sets; 500 masks, no reverse complements) the whole run takes 66.4\,s with the reference, 2.90\,s with bitmaps and 2.06\,s with the suffix array, against 10.7\,s for Mash (500 hashes) and 3.75\,s for minimap2; at 100 masks, 13.9\,s, 0.70\,s and 1.33\,s, against 3.57\,s for Mash. Per data set, the suffix array is 32.6 times faster than the reference at 500 masks (range 27.6 to 35.0) and the bitmap version 22.8 times (21.1 to 23.6); at 100 masks, 10.3 and 19.5 times. The suffix-array version is faster than Mash and than minimap2 on all 41 sets at both mask counts; the bitmap version is faster than Mash on all 41 and than minimap2 on 38 of 41 at 500 masks. Peak memory is 38\,MB at 500 masks and 21\,MB at 100 in every version (Mash 15\,MB, minimap2 148\,MB). A shared two-core virtual machine gave the same picture (suffix array 34 times and bitmaps 25 times faster at 500 masks), with times about a quarter shorter.
+
+\paragraph{Scaling with read length.} Over reads of 1 to 100\,kb, the measured growth agrees with the costs derived in Methods (Table~\ref{tab:sketchcost}). On a dedicated node, search time per mask grows about linearly with read length for the reference and its rewrite (log-log slopes 0.86 to 1.08 across the six kinds of read) and for the bitmap version (0.85 to 0.98; 0.55 for the tandem repeat with substitutions), and far more slowly for the suffix array (0.10 to 0.25). Index building grows with slopes of 0.98 to 0.99 for the bitmaps and 1.07 to 1.13 for the sort. On a homopolymer the bitmap version gains little (10.7\,ms per mask at 100\,kb, against 11.5\,ms for the reference), because every start reaches the reference's second phase; the suffix array needs 1.6\,$\mu$s. On independent uniform bases, the number of starts left at depths 0 to 3 equals $(L - 14)/4^{j+1}$ at every length, and the depth reached grows from 4.7 at 1\,kb to 8.05 at 100\,kb ($\log_4 100{,}000 \approx 8.3$). Prefixes of real reads behave much the same, with about two starts reaching the second phase on average. On the shared machine every slope was within 0.12 of these. The slopes test the analysis over a finite range and do not by themselves establish asymptotic rates; nor does the random-sequence model describe repetitive reads.
+
+\paragraph{Choosing between the two versions.} The bitmap version has a cheap index and a per-mask cost that grows with read length; the suffix array has a dearer index and a per-mask cost that barely does, so which is faster depends on the number of masks. On the 41 NCTC sets (dedicated node, one thread, three repeats, medians), bitmaps are faster at 100 and 200 masks (0.58 against 1.05\,s, 1.01 against 1.18\,s), and the suffix array is faster from 300 masks on all 41 sets (1.34 against 1.42\,s at 300, 1.46 against 1.84\,s at 400, 1.59 against 2.26\,s at 500). Straight lines through each set's sketching time cross at a median of 266 masks (range 246 to 276): each extra mask costs 3.6\,ms per set with bitmaps and 0.75\,ms with the suffix array, whose index builds cost about 0.8\,s per set. The sketch-only benchmark puts the crossing at about 230 to 280 masks for independent or real sequence of 5 to 100\,kb, but at about one mask for a homopolymer and four to five for an exact tandem repeat. On the shared two-core machine the crossing was later (median 309, range 284 to 327), so the crossing depends on the machine and holds for these data sets, not as a general threshold. A rule of bitmaps below 300 masks and the suffix array from 300 picks the faster version on every set on the cluster node; on the shared machine it is at most 0.1\,s (8\%) slower, at 300 masks only; the reference stays in the program as the check of correctness, and the default is still \code{ref}. Peak memory is the same for every version; the suffix-array index adds about 13 bytes per start of the read being sketched, which is small next to the rest of the program but not zero.
+
+\subsection{Real HiFi and Nanopore reads (\Ecoli, 3 sets per type, all pairs)}
+
+On accurate reads the original score stops ranking pairs: on HiFi every true pair has $y = 32$ under some mask (217 of 500 masks, top-100 mean 31.9; one set per type), and on Nanopore 87\% of true pairs reach 32 (NCTC1080: 36\%). Table~\ref{tab:real} gives mean AUPRC, strand-aware, reads as sequenced.
+
+\begin{table}[h]
+\centering
+\caption{Mean AUPRC on real \Ecoli\ reads (3 sets per type, all pairs, strand-aware).}
+\label{tab:real}
+\begin{tabular}{lcc}
+\toprule
+Score & HiFi & Nanopore \\
+\midrule
+Max $y$ (original) & 0.469 & 0.670 \\
+Exponential decay (0.1, top 100) & 0.790 & 0.912 \\
+Mean of the top 100 & 0.791 & 0.941 \\
+Exponential decay (0.02, all 500 masks) & 0.992 & 0.935 \\
+Count of masks with $y \ge 14$ & 0.992 & 0.946 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Strand-aware scoring gains $+0.282$ (HiFi) and $+0.427$ (Nanopore) AUPRC with exponential decay over scoring without reverse complements, and $+0.283$ and $+0.445$ with the mean of the top 100 ($+0.103$ and $+0.113$ in the $\alpha=5$ pool). Over all data types, exponential decay over all masks was the best score or within 0.011 of it (NCTC 0.950 against 0.941 for the default; simulated bacteria 0.790 against 0.798; simulated \Pf\ 0.689 against 0.634). We picked this score after seeing these results, with three sets per real read type. A held-out check, with its rule fixed before the results (all-masks decay minus the default, all pairs), on three new windows and reads per type, confirms it: $+0.178$ on HiFi (3 of 3 sets, $+0.173$ to $+0.184$; 0.995 against 0.817) and $+0.024$ on Nanopore (3 of 3, $+0.022$ to $+0.027$; 0.939 against 0.915). On held-out Nanopore the mean of the top 100 is 0.006 higher still (0.945).
+
+The $\alpha=5$ pool is too small at this depth: the sets have about 6.5 true pairs per read, so the pool holds only 65.3\% (HiFi) and 58.5\% (Nanopore) of the true pairs and caps pool AUPRC at 0.59 to 0.66 (HiFi) and 0.57 to 0.58 (Nanopore). An $\alpha=10$ pool holds 99\% to 100\% (HiFi) and 95\% to 96\% (Nanopore) of the true pairs, and $\alpha=20$ about 100\%; with $\alpha=10$ the all-masks decay reaches 0.984 to 0.994 (HiFi) and 0.903 to 0.914 (Nanopore), close to its all-pairs values.
+
+The original Mash 2.3 and minimap2 2.31 were run on the same 12 sets (the 6 above and the 6 held-out sets), reads as sequenced, all pairs, with Mash on canonical $k$-mers and minimap2 keeping both strands (Table~\ref{tab:realbase}). On HiFi reads every method that counts more than the longest match is near the ceiling: the all-masks decay is within 0.003 of Mash $k=12$ (500 hashes) and of minimap2 on every set. On Nanopore reads both baselines are ahead: Mash $k=12$ with 500 hashes beats the all-masks decay by 0.015 (6 of 6 sets, 0.008 to 0.026) and the mean of the top 100 by 0.010 (6 of 6), and minimap2 \code{ava-ont} beats every LexicHash score by 0.036 or more on every set. Both LexicHash scores beat Mash at its default $k=21$ (1,000 hashes) on all 6 Nanopore sets ($+0.019$ and $+0.024$). As on NCTC, Mash's $k=12$ was chosen after seeing the results.
+
+\begin{table}[h]
+\centering
+\caption{Mean AUPRC on real \Ecoli\ reads against the original Mash and minimap2 (3 sets per column, all pairs, reads as sequenced; LexicHash at 500 masks, strand-aware).}
+\label{tab:realbase}
+\begin{tabular}{lcccc}
+\toprule
+Method & HiFi & HiFi held-out & Nanopore & Nanopore held-out \\
+\midrule
+LexicHash, max $y$ (original) & 0.469 & 0.558 & 0.670 & 0.684 \\
+LexicHash, mean of the top 100 & 0.791 & 0.818 & 0.941 & 0.945 \\
+LexicHash, exp-decay (0.02, all masks) & 0.992 & 0.995 & 0.935 & 0.939 \\
+Mash $k=12$, 500 hashes & 0.993 & 0.996 & 0.951 & 0.954 \\
+Mash $k=12$, 1,000 hashes & 0.994 & 0.996 & 0.957 & 0.961 \\
+Mash $k=21$ (default), 1,000 hashes & 0.994 & 0.996 & 0.917 & 0.920 \\
+minimap2 \code{ava-pb} & 0.993 & 0.996 & 0.981 & 0.983 \\
+minimap2 \code{ava-ont} & 0.992 & 0.995 & 0.990 & 0.992 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Base orders, mask construction and mask counts (41 NCTC data sets except where noted)}
+
+All 24 base orders instead of four cyclic ones change nothing. AUPRC of 24 orders minus cyclic, $\alpha=5$ pool (all pairs in brackets): mean of the top 100 $-0.0005$ (interval $-0.0024$ to $+0.0014$; better on 17 of 41), [$-0.0001$]; exponential decay $-0.0011$ ($-0.0032$ to $+0.0010$), [$-0.0009$]; max $y$ $-0.0034$ ($-0.0067$ to $+0.0001$; better on 11 of 41), [$-0.0033$]. The padding value for short substrings does not matter on these reads, so the cyclic default stays.
+
+Mask count: with nested subsets of 100 to 1,000 masks, max $y$ and exponential decay stop improving at 500; the mean of the top 100 gains about 0.01 more at 1,000 masks for twice the run time. The gain of the new scores over max $y$ holds at 100 masks ($+0.11$), and the sets that are hard at 500 masks gain most from more masks. We keep 500 as the default.
+
+Mask construction (NCTC1080 only, from the course report of May 2025; not re-run): at about 500 masks the five data-informed constructions performed about like random masks on AUPRC, ROC-AUC and the top-ranked pair fractions. The construction with mutated substrings was slightly ahead on the top 1\% of pairs, which the report attributes to the randomness of the algorithm. With 20 masks the differences were larger, but 20 masks is too few to be useful. We therefore keep random masks.
+
+\subsection{Error type and homopolymers}
+
+Substitutions are the harder error. Table~\ref{tab:errtype} gives AUPRC (default score, all pairs) on simulated read sets at equal total error.
+
+\begin{table}[h]
+\centering
+\caption{AUPRC by error type at equal total error (E2, default score, all pairs).}
+\label{tab:errtype}
+\begin{tabular}{lccc}
+\toprule
+Total error & Indels only & Half substitutions & Substitutions only \\
+\midrule
+5\% & 0.979 & 0.978 & 0.979 \\
+10\% & 0.955 & 0.951 & 0.946 \\
+15\% & 0.911 & 0.852 & 0.817 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With exponential decay over all masks the gap at 15\% is larger (0.806 for indels only, 0.551 for substitutions only). At the pair level (random 2,000\,bp sequences, E1) the share of masks with $y \ge 14$ is a little lower for substitutions (15\% error: 0.088 for indels only, 0.064 for substitutions only), but the effective error per base from the decay of $P(y \ge l)$ is the same (0.146 and 0.150), and the true-positive rate at a false-positive rate of $10^{-4}$ is 1.000 everywhere up to 20\% error, so that criterion cannot separate the types at this length. A 400\,bp variant, added after seeing this saturation and so post hoc, gives a true-positive rate at a false-positive rate of $10^{-3}$ of 0.961 for indels and 0.725 for substitutions at 30\% error. Our decision rule for an extra experiment on hash-linked seeds required indels to be the harder error by at least 0.03 AUPRC; the gap has the opposite sign, so that experiment was not run.
+
+\paragraph{Why substitutions are harder.} A simulation that records every edit (random 2,000\,bp pairs, 500 masks, 3 seeds; predictions fixed before the run) splits $P(y \ge 14)$ into whether both sequences select the same anchor and how far the match then runs. The gap lies in the first part (87--106\% of the log ratio on average per error rate; 78--124\% per seed, the excess being noise in the second part); once the anchor is shared, the match runs on about equally for both types. This counts an indel inside a two-base run at the anchor's start as keeping the anchor, because it leaves the same sequence and only the choice of which copy was edited differs; without that, 62--97\% per seed. Three effects contribute. An indel spoils on average about half a site fewer than a substitution in a window of fixed length, so indel windows are clean 6--10\% more often at 10--20\% error. The lexicographic minimum is decided by its first ${\sim}6$ bases, nearly all equal to the mask's preferred base: a substitution there always lowers the anchor's rank (it survives 5\% of such hits), whereas after an indel the base that slides into place can be preferred again (9--11\%). Without such a hit, a new minimum elsewhere displaces the anchor slightly more often under substitutions (anchor kept 62\% against 65--67\%). Selecting the minimum by a random hash (splitmix64) instead of the masks keeps most of the gap (indel/substitution ratio of $P(y \ge 14)$ 1.34 against 1.41 at 15\% error), so the asymmetry is mostly a property of taking a minimum over substrings, not of the mask order. Indels clustered in homopolymer runs make matches longer, in line with the homopolymer result below. All of this uses one error model on random sequence without repeats; it is not yet checked on real reads.
+
+Replacing every homopolymer run by one base (\code{hpc}) changes AUPRC (default score, all pairs) by $-0.009$ on simulated reads without homopolymer errors, $+0.007$ at a homopolymer share of 0.5 and $+0.017$ at 0.8 (three of three seeds; the gain at 0.8 exceeds the gain at 0 by at least 0.01 in each). On 10 NCTC sets the mean gain is $+0.011$ (range $-0.002$ to $+0.031$; $+0.026$ in the $\alpha=5$ pool). Capping runs at two bases (\code{cap2}) gives $+0.005$ on NCTC. On the six HiFi sets it has no effect ($-0.001$ with the default score, $+0.003$ with the all-masks decay, all pairs), as expected for reads with few homopolymer errors. On the six Nanopore sets the effects are also small (all pairs): \code{hpc} $+0.001$ with the default score and $-0.002$ with the all-masks decay, \code{cap2} $+0.005$ and $+0.004$ (per-set range $-0.010$ to $+0.014$). \Pf\ reads are not yet tested.
+
+\subsection{Edit-tolerant match length (simulated reads)}
+
+Table~\ref{tab:tolerant} gives the change in AUPRC from the tolerant match length (minimum continuation 8 bases) over the exact one, by score.
+
+\begin{table}[h]
+\centering
+\caption{Change in AUPRC from the edit-tolerant match length (minimum continuation 8 bases).}
+\label{tab:tolerant}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{5\% error} & \multicolumn{2}{c}{15\%, 20\% substitutions} & \multicolumn{2}{c}{15\%, substitutions only} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Score & all pairs & pool & all pairs & pool & all pairs & pool \\
+\midrule
+Exponential decay (0.1, top 100) & $+0.010$ & $+0.005$ & $+0.037$ & $+0.007$ & $+0.070$ & $+0.008$ \\
+Exponential decay (0.02, all masks) & $+0.004$ & $+0.002$ & $+0.145$ & $+0.010$ & $+0.189$ & $+0.016$ \\
+Count of masks with $y \ge 14$ & $+0.004$ & $+0.002$ & $+0.155$ & $+0.039$ & $+0.160$ & $+0.046$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Without a minimum continuation the default score gains $+0.054$ and $+0.100$ at 15\%, so the run threshold costs part of the gain. Our threshold of $+0.005$ at 15\% error is met. Candidate pairs still come from exact matches, so the all-pairs gains are an upper bound for a pipeline that also finds candidates by tolerant match; we have not built one. On all 41 NCTC sets, with a minimum continuation of 8, the gain over all pairs is $+0.009$ for both decays and $+0.025$ for the count of $y \ge 14$ (positive on 41 of 41 sets for each), and $+0.001$ to $+0.011$ in the $\alpha=5$ pool (positive on 41 of 41 sets for the top-100 decay and the count, 39 of 41 for the all-masks decay).
+
+\section{Related work}
+
+\flag{Draft. Only the papers cited in this section were read in full (reading notes doc); BLEND, FEDRANN and DeepMinimizer were seen as records only and are left out of the text until read.}
+LexicHash \citep{greenberg2023lexichash} is a locality-sensitive hash whose sketch is the lexicographically first substring under a random mask; its authors compare it with MinHash, as in Mash \citep{ondov2016mash}, which estimates distance from the share of shared $k$-mer hashes at a fixed $k$. Order min hash \citep{marcais2019omh} is a locality-sensitive hash for the edit distance that keeps the relative order of selected $k$-mers. Seeding theory explains how many selected substrings survive mutation: \citet{shaw2022theory} separate conservation into the chance that a mutated sequence selects the same position and the chance that the selected $k$-mer is unmutated, \citet{edgar2021syncmers} measures conservation of selected $k$-mers under substitutions, and \citet{blanca2022kmers} derive the statistics of mutated $k$-mers under substitutions only. Strobemers \citep{sahlin2021strobemers} and SubseqHash \citep{li2023subseqhash} tolerate indels by linking or sub-sampling seeds; both model one edit of any type as breaking up to $k$ overlapping substrings. None of these papers separates substitutions from indels in its analysis, so our finding that substitutions are the harder error for a minimum over substrings is not predicted, or ruled out, by them.
+
+The two faster sketching versions rest on standard structures. In an enhanced suffix array the child intervals of any prefix are contiguous whatever order is later applied to choose among them \citep{abouelhoda2004esa}; a $k$-truncated suffix tree has fewer than $2n$ nodes and is built in linear time \citep{na2003tst}; and bit-parallel matching processes a machine word of positions at once \citep{baezayates1992shiftor}. We found no method that answers many lexicographic-minimum queries, each under its own order, as LexicHash sketching requires, but our two searches were not exhaustive.
+
+\section{Limitations and what is not claimed}
+
+The gains hold for one read type and one kind of ground truth, and several parts are untested.
+\begin{itemize}
+  \item \textbf{Read type.} The scoring tables use PacBio Sequel (CLR-type) reads. The HiFi and Nanopore results come from one organism (\Ecoli\ K-12), three windows per read type, one run each, with truth from mapping unique reads only.
+  \item \textbf{Pool.} The $\alpha=5$ candidate pool holds 93.8\% of the true pairs on average (lowest 70.8\%). No score can recover a pair the prefix tree does not return.
+  \item \textbf{Not better than Mash or minimap2.} At 500 masks the best new score ties Mash $k=12$ (0.950 against 0.947; interval $-0.002$ to $+0.011$) and trails Mash with 1,000 hashes (0.963); minimap2 (0.990) beats every LexicHash setting on all 41 sets. On real Nanopore reads Mash $k=12$ (500 hashes) and minimap2 beat every LexicHash score on all 6 sets; on HiFi reads all three are within 0.003. The learned score (0.924 to 0.925, pool of $5n$ pairs) is a ceiling for these 25 summaries, not a method we recommend by default.
+  \item \textbf{Learned scorer.} Trained and tested on NCTC data only. Its transfer to other read types and pool sizes is untested.
+  \item \textbf{Truth.} Overlap fraction of at least 0.2 from the Spectral Jaccard Similarity ground truth (no strand column) and from simulation; on NCTC the method rankings were rechecked at 0.1 and 0.3, but the scoring and real-read results were not. Real-read truth from mapping is used only for the HiFi and Nanopore sets.
+  \item \textbf{Scales.} Scales up to 32 are made by capping a scale-32 sketch; scale 64 was tested on 8 data sets with 2 seeds. The $\alpha=5$ pool of every configuration comes from the scale-32 prefix tree.
+  \item \textbf{Reverse complements.} The evidence is 12 simulated data sets (depth 3, lower absolute AUPRC) and one real data set (\Pf); three simulated \Pf\ sets at depth 1 agree with them (12 bacterial sets at depth 1 give the same gains as at depth 3), and the real HiFi and Nanopore sets point the same way.
+  \item \textbf{Speed.} No claim: the C++ code uses 8\% to 15\% less CPU time on one CPU and no less wall time at 40 processes. It supports match lengths up to 32 only.
+  \item \textbf{Pair cap.} For non-whole values of $\alpha$ times the number of reads, the original code returns all pairs; whole values ($\alpha$ = 1, 5, 10) are unaffected.
+  \item \textbf{Scorer choice.} The exponential decay over all masks was picked after seeing the HiFi and Nanopore results, with three sets per type. The six held-out sets confirm it over the default, but they are three windows per type from one organism, and on held-out Nanopore the mean of the top 100 is slightly better (0.945 against 0.939).
+  \item \textbf{Pools on real reads.} At depth 10 the $\alpha=5$ pool holds 65.3\% (HiFi) and 58.5\% (Nanopore) of the true pairs. $\alpha=10$ raises this to 95\% to 100\%, so on real reads at this depth the pool needs $\alpha$ of at least 10.
+  \item \textbf{Error experiments.} Simulated errors are independent per base, on a random genome without repeats. E2 and the NCTC part of the homopolymer test use one mask seed, the 400\,bp variant of E1 is post hoc, and the simulated sets share read positions across homopolymer shares. The mechanism analysis uses the same error model as E1 and is not checked on real reads.
+  \item \textbf{Tolerant match length.} Tested on four simulated sets, as a re-scoring of candidates found by exact matches.
+\end{itemize}
+
+\section*{Code and data availability}
+Code, per-data-set results and a log of every change (\code{RESOLVE\_LOG.md}) are in the repository github.com/Anumita-P/lexichash.\flag{branches to be merged into main before submission; licence of the upstream code to be settled before the repository is public}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

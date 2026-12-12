@@ -1,0 +1,41 @@
+{
+ "set": "ecoli_ont_h_w2",
+ "n_reads": 1048,
+ "mean_read_length": 9812.395038167939,
+ "mean_span": 9430.485687022901,
+ "frac_reads_minus_strand": 0.5133587786259542,
+ "theta": 0.2,
+ "n_true_pairs": 7123,
+ "mean_true_partners_per_read": 13.59351145038168,
+ "reads_with_no_true_partner": 6,
+ "frac_true_pairs_opposite_strand": 0.4945949740277973,
+ "reads_file": "Loman_E.coli_MAP006-1_2D_50x.fasta",
+ "reference": "GCF_000005845.2_ASM584v2_genomic.fna.gz",
+ "read_type": "ont",
+ "preset": "map-ont",
+ "contig": "NC_000913.3",
+ "window_start": 2626891,
+ "window_width": 935087,
+ "available_reads_in_window": 4563,
+ "available_depth": 45.53,
+ "keep_probability": 0.2196,
+ "target_depth": 10.0,
+ "seed": 1,
+ "min_mapq": 20,
+ "min_qcov": 0.8,
+ "input_reads_mapped": 25452,
+ "drop_reasons": {
+  "ok": 23821,
+  "low_query_coverage": 611,
+  "unmapped": 654,
+  "multi_hit": 329,
+  "low_mapq": 37
+ },
+ "window_offset": 0.5,
+ "excluded_reads": 3087,
+ "exclude_files": [
+  "ecoli_ont_w1_reads.tsv",
+  "ecoli_ont_w2_reads.tsv",
+  "ecoli_ont_w3_reads.tsv"
+ ]
+}

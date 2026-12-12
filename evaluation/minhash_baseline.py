@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""MinHash baseline for the accuracy comparison (same ground truth, same metrics as the LexicHash runs).
+"""RECORDS ONLY, not used in the paper (7 Dec 2026): the sketching step below is our own version, not the original code;
+the paper uses the official Mash v2.3 instead (evaluation/baseline_mash.py).
+
+MinHash baseline for the accuracy comparison (same ground truth, same metrics as the LexicHash runs).
 
 The original LexicHash repository has a MinHash pipeline (LexicHash-main/LexicHash/MinHash.py, `run_module.py --method minhash`).
 Its sketching step hashes every k-mer of every read with 500 Python-level hash functions; for 1,000 reads of 13 kb that is about

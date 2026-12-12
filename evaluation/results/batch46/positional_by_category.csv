@@ -1,0 +1,9 @@
+set,keys,n14_eq1,n14_ge2,n14_ge5,coherent500_given_ge2,maxgrade_ge20
+recorded_overlap (key majority),5754,0.1382,0.8618,0.6156,0.6056,0.6767
+ambiguous (key majority),1059,0.7734,0.2266,0.0019,0.125,0.0831
+low_complexity (key majority),15873,0.7422,0.2578,0.0014,0.1413,0.224
+repeat_unaligned (key majority),62862,0.6723,0.3277,0.0014,0.1541,0.1451
+composition (key majority),408321,0.7707,0.2293,0.0008,0.1006,0.0406
+unexplained (key majority),91045,0.856,0.144,0.0002,0.06,0.059
+truth keys among them,2207,0.0258,0.9742,0.9126,0.746,0.8845
+"random read pairs (300, both strands)",600,0.095,0.0083,0.0,,0.0017
