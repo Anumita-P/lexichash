@@ -312,6 +312,56 @@ hold are:
 
 Which of these is affordable is an empirical question about |D(d)|, s_T and V(t) on our data, which comes before any design.
 
+## 6. Per-mask frontiers (added 12 Dec, after review) [derived]
+
+**Validity.** If mask i has been read completely down to level d_i, every pair not yet seen has y_i <= d_i - 1, so its score
+is at most U = f(d_1 - 1, ..., d_m - 1). This is TA's threshold as Fagin et al. define it (the bottom grade of each list), and
+their footnote 6 says correctness does not need lockstep access. The bound is valid.
+
+**Usefulness.** All our scores are symmetric in the masks (they depend on the sorted y values only), so U depends only on the
+multiset of frontiers, and the masks with the highest frontiers dominate it:
+
+- **max y:** U = max_i d_i - 1, so every mask must reach the same level. Per-mask frontiers cannot help.
+- **count of y >= t:** U > 0 while any mask is above t, so again every mask must reach t.
+- **mean of the top K:** U is the mean of the K highest frontiers (minus 1). Leaving j masks unread (frontier 32) forces the
+  others down to a level e with j <= K (s - e) / (32 - e) for a target bound s. With K = 100, s = 18, e = 16, that is j <= 12:
+  sparing about 12 masks costs pushing about 488 masks two levels deeper.
+- **exp-decay over sorted y:** the same, with the heaviest weights on the highest frontiers.
+
+The cost of reading a mask grows steeply as its level drops (Section 6.1), so equal frontiers should be close to the cheapest
+way to reach a given U when masks cost about the same. Per-mask frontiers pay off only if a few masks are far more expensive
+than the rest (for example, masks whose minima fall in a repeat), and only for top-K-type scores, and only for up to about
+K(s - e)/(32 - e) such masks. The threshold itself cannot be tightened without information beyond sorted access: a pair with
+y_i = d_i - 1 in every mask is possible, so the bound is attainable.
+
+### 6.1 A rough scaling estimate under a null model (hypothesis, to be measured)
+
+The algorithm's cost is m |D(d_s)|, with D(d) the pairs whose best mask reaches d. Brute force (score all pairs, as our
+all-pairs evaluation does) costs m C(n, 2). Exact retrieval is worth having only if |D(d_s)| is far below C(n, 2).
+
+For two unrelated reads of length L, the lexicographic minima under a random mask share about log4(L) leading bases with
+every read (each read has about L candidate starts), so roughly P(y >= d) ~ 4^(log4 L - d) per mask and
+P(max over m masks >= d) ~ m 4^(log4 L - d). Then |D(d)| ~ C(n, 2) m 4^(log4 L - d) + (true pairs), which falls to about n
+pairs when d ~ log4(n m L / 2). For L = 10 kb and m = 500, that is about 18 at n = 1,000 and about 21 at n = 113,000 (the
+full E. coli set). Each level below that multiplies the work by about 4.
+
+So, roughly: exact top-T under the new scores stays near-linear only when the T-th score s_T is at least about
+log4(n m L / 2). On HiFi reads true pairs average y about 32 over the top 100 masks, which suggests this holds there; on
+CLR and Nanopore reads s_T may sit below it. Composition bias (AT-rich reads share more of their minima) raises the null
+rate and so the level needed. This estimate ignores repeats and composition and is only a guide to what to measure.
+
+### 6.2 Measurements that decide it (all from existing results, none run yet)
+
+1. |D(d)| for each d, against T and C(n, 2).
+2. The T-th score s_T for each score of interest.
+3. The collision volume V(d) = sum over masks and depth-d nodes of C(|G|, 2), and how much of it comes from a few large
+   groups.
+4. Redundancy: pair sightings per distinct pair, split into within-mask repeats (removed by enumerating only pairs whose
+   lowest common ancestor is the node) and across-mask repeats (inherent; with memoisation a repeat costs a lookup, not m
+   random accesses).
+5. Per-mask cost to reach each level, to see whether a few masks are far more expensive than the rest (Section 6).
+6. Whether the end-of-run certificate (s_T >= f(min_k - 1, ...)) holds on each data set.
+
 ## Coverage
 
 Fagin et al., the LexicHash paper and supplement, minimap and minimap2 were read as text. Xiao et al., Theobald et al., Gionis
