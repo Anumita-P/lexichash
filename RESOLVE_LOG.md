@@ -977,3 +977,13 @@ keyscore.c). `literature/candidate_retrieval_log.md`: new Section 9 (dated) with
 Etree, U, s_T and stop levels; result 54/54 sets with zero mismatches; what the audit does not cover (shared binary and
 definitions; truth, recall, composition not recomputed); and a note that the C++ loop executes sum |g|^2 = 2 Etree + sum |g|
 iterations per level, so Section 8's U counts unordered row pairs, about half the loop iterations. No result changed.
+
+## Literature - Winnowmap and minimap2 read in depth (branch `seed-paper-experiments`, 12 Dec 2026)
+
+New: `literature/winnowmap_minimap2_log.md`. Reading only, no experiments or methods. Sources: Jain et al. 2020 (fetch-tool
+account of full text), Winnowmap v1.0 and current code, Li 2018 (LaTeX source; supplement not read, fetch rate limit), Li 2021
+(LaTeX source), Li 2016, minimap2 v2.31 code and man page. Holds: Winnowmap selection steps, weighting maths (matches
+Efraimidis-Spirakis in v1.0 code), the conservation guarantee's conditions and what it does not cover, occurrence bounds;
+minimap2 filters (-f global per index part, --q-occ-frac query, -e rescue off in ava), chaining recurrence and the code's
+different heuristic and gap cost, ava skips primary selection; seven paper/code discrepancies; the six LexicHash comparison
+answers; side-by-side table; six unresolved questions.
