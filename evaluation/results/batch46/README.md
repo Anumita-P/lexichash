@@ -241,7 +241,7 @@ Truth keys vs unsupported keys (no truth line on either strand) among large-grou
 | 5-9 | 24-32 | 165/211 (0.78) | 0.283 of 60 | 0.00 |
 | ≥ 10 | 24-32 | 1045/1342 (0.78) | 1 of 1 | 0.00 |
 
-- **Within strata.** In every stratum with both classes, truth keys are more often coherent. The truth counts per stratum are small (14-33) below 5 matching masks, and the intervals are wide.
+- **Within strata.** In every stratum with at least 10 truth keys, truth keys are more often coherent (the one exception, 2 matching masks with a 24-32 base prefix, has a single truth key). The truth counts per stratum are small (14-33) below 5 matching masks, and the intervals are wide.
 - **The classes barely overlap in match count.** Unsupported keys almost never reach 5 matching masks (216 of 131,664). Truth keys mostly have 10 or more.
 - **Unsupported keys are above chance.** Their coherence exceeds the uniform-offset chance level (0.10-0.23 vs 0.03-0.07 at 2 matching masks), so some unsupported pairs carry structured positional evidence. Shared repeat copies or tandem structure would do this; it is not identified here.
 - **Added information, overall (5-fold cross-validated logistic models).** Among 133,814 keys with ≥ 2 matching masks (2,150 truth), match count, longest prefix and both read lengths already give AUROC 0.993 and AUPRC 0.962. Adding coherence gives 0.993 and 0.969.
