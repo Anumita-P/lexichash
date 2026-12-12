@@ -562,6 +562,39 @@ Full report: `evaluation/results/batch46/README.md`; every cell in `batch46_pf_g
 - Why the truth file records 12,125 pairs against a uniform-coverage bound of about 4,632.
 - How much the threshold on low complexity changes the result.
 
+## 11. Composition null and mask-seed sensitivity (added 12 Dec, batches 47-48)
+
+Reports: `evaluation/results/batch47/README.md`, `evaluation/results/batch48/README.md`. Section B of the LexicHash supplement is
+recorded in batch 46 Addendum 2: the 2000 P. falciparum reads are a degree-selected subset (degree ≥ 40 in a minimap2 2.17
+overlap graph), not a random genome sample.
+
+**Measured.**
+- **Composition null** (order-3 Markov reads, real lengths, seed-1 masks, 3 replicates) against the real reads:
+
+  | | null | real |
+  |---|---|---|
+  | sightings in large groups | 589k-603k | 661k |
+  | median group size | 13 rows | 13 rows |
+  | groups with ≥ 100 rows | 1 per replicate | 14 |
+
+  - Per-mask volume correlates with the real reads at Spearman 0.79.
+  - 68.5% of the real large groups (79.4% of their sightings) reappear, with the same mask and 14-mer, in at least one null replicate.
+  - Of the over-represented groups, 1.3% reappear.
+- **Seeds 1-4, batch-46 thresholds unchanged:**
+  - sightings vary 2.4-fold (0.66M to 1.57M);
+  - composition takes 63-73% of sightings;
+  - truth keys: 97% have ≥ 2 matching masks, and 72-75% of those sit on one offset;
+  - unsupported keys: 7-11% sit on one offset;
+  - adding coherence raises cross-validated AUPRC by 0.007-0.012 overall, and by 0.05-0.09 at 2-9 matching masks.
+
+**Interpretation.**
+- Under this null, the composition-mask interaction reproduces the bulk of the large-group workload and most of its mask skew.
+- The heaviest groups and the over-represented strings are what the null leaves out.
+- The workload depends strongly on the mask draw. The positional signal does not.
+
+**Unresolved.** The tail beyond the null (repeats or local composition; no reference coordinates); one data set; four seeds; the
+exact rule behind the truth file.
+
 ## Coverage
 
 Fagin et al., the LexicHash paper and supplement, minimap and minimap2 were read as text. Xiao et al., Theobald et al., Gionis

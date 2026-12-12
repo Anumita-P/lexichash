@@ -252,3 +252,20 @@ Truth keys vs unsupported keys (no truth line on either strand) among large-grou
 **Not done (new runs; awaiting a decision):**
 - the composition null simulation (D2);
 - other mask seeds.
+
+## Addendum 2 (12 Dec 2026, after Supplementary Section B was read; version 3)
+
+**D7. How the P. falciparum reads and truth were made.** Source: Greenberg et al. 2023, Supplementary Section B, read in full from the PDF the user supplied [text].
+- **Building the truth.** minimap2 **version 2.17** found all overlapping read pairs "with mapping quality 60". The read set was then **pruned to 2000 reads by keeping reads with degree ≥ 40** in that overlap graph. The text says the remaining reads "had between 5 and 20 overlaps among the 2000", and that minimap2 generated the ground truth.
+- **Selection of the NCTC reads.** Reads were picked so that each had at least 5 Daligner overlaps, with truth θ = 0.2; preprocessing came from the Spectral Jaccard Similarity paper.
+
+**Consequences.**
+- **Not a random sample.** The 2000 reads are a degree-selected subset of the run, not a random sample of the genome, so the uniform-coverage estimate of D3 does not apply. Selecting reads with ≥ 40 overlaps favours deeply covered or repeat-containing regions (interpretation).
+- **The file disagrees with the stated 5-20 overlaps.** Measured on the file as supplied, counting distinct partners on any line:
+  - median 9 partners per read (5th percentile 2, 95th 36, maximum 76);
+  - 65.3% of reads have 5-20 partners, 392 reads fewer than 5 and 301 more than 20;
+  - 6,220 lines pair a read with its own reverse complement.
+  
+  So the file does not match the stated 5-20 under this count. Whether the MAPQ 60 filter was applied to the file itself is not stated.
+- **Different minimap2 versions.** The truth came from minimap2 2.17. Our checks used 2.31.
+- **Status of the D3 question.** The excess of recorded pairs over a uniform model is expected from degree-selected reads. The exact rule that produced the file is still not fully determined.

@@ -228,3 +228,224 @@ def against_mapping(m, lo, strand, y, s_lo, s_hi):
     in_q = (sq >= qs) & (sq + y <= qe)
     in_t = (st >= ts) & (st + y <= te)
     return in_q, in_t, res
+
+
+# ---------------------------------------------------------------- batches 47-48: reusable per-run summaries
+LH = "/home/claude/b41/lh_sa"
+
+
+def run_sketch(fasta, outdir, seed=None, mask_file=None):
+    """Seed-s sketches with the batch-41 binary (same settings as batches 41-46). With mask_file existing, its masks are
+    loaded (the binary loads a mask file that exists, else draws masks from --seed and saves them there)."""
+    import subprocess
+    os.makedirs(outdir, exist_ok=True)
+    mf = mask_file or f"{outdir}/m.txt"
+    cmd = [LH, "--out", outdir, "--fasta", fasta, "--n_hash", str(M), "--alpha", "5", "--n_cpu", "2", "--max_k", str(MAXK),
+           "--min_k", str(MINK), "--mask_file", mf] + (["--seed", str(seed)] if seed is not None else [])
+    subprocess.run(cmd, check=True, capture_output=True)
+    nrow = sum(1 for _ in open(f"{outdir}/sketches.txt"))
+    S = np.zeros((nrow, M), np.uint64)
+    for r, line in enumerate(open(f"{outdir}/sketches.txt")):
+        S[r] = np.array(line.split(":", 1)[1].split(), dtype=np.uint64)
+    masks = [[int(c) for c in line.strip()] for line in open(mf)]
+    return S, masks, mf
+
+
+def level_groups(S, n, level=LEVEL, large=LARGE):
+    """Large groups (>= large rows sharing `level` bases in one mask) and their sightings (row pairs of different reads)."""
+    G = []
+    sm, sa, sb, sg = [], [], [], []
+    small_groups = small_sight = 0
+    size_hist = collections.Counter()
+    for k in range(S.shape[1]):
+        v = S[:, k] >> np.uint64(2 * (MAXK - level))
+        uq, inv, cnt = np.unique(v, return_inverse=True, return_counts=True)
+        inv = inv.ravel()
+        for gi in np.flatnonzero(cnt >= 2):
+            size_hist[int(cnt[gi])] += 1
+            mem = np.flatnonzero(inv == gi)
+            x1, x2 = np.triu_indices(len(mem), 1)
+            a, b = mem[x1], mem[x2]
+            keep = (a % n) != (b % n)
+            if cnt[gi] < large:
+                small_groups += 1; small_sight += int(keep.sum()); continue
+            gid = len(G); G.append((k, int(uq[gi]), mem))
+            sm.append(np.full(keep.sum(), k, np.int32)); sa.append(a[keep]); sb.append(b[keep]); sg.append(np.full(keep.sum(), gid, np.int32))
+    cat = (lambda x: np.concatenate(x) if x else np.zeros(0, np.int64))
+    return G, cat(sm), cat(sa), cat(sb), cat(sg), small_groups, small_sight, size_hist
+
+
+def pref_at_counts(masks, upto=14):
+    return np.array([sum(1 for t in range(upto) if m[t] in (0, 1)) for m in masks])
+
+
+def group_summary(label, G, sm, n, masks, rows_for_counts=None):
+    """One summary row: groups, sightings, size quantiles, per-mask volume concentration and its link to A/T preference."""
+    vol = np.bincount(sm, minlength=M).astype(float)
+    pa = pref_at_counts(masks)
+    srt = np.sort(vol)[::-1]
+    gsz = np.array([len(g[2]) for g in G]) if G else np.zeros(1)
+    from scipy.stats import spearmanr
+    row = dict(run=label, large_groups=len(G), sightings=int(len(sm)), group_rows_median=float(np.median(gsz)), group_rows_p90=float(np.percentile(gsz, 90)),
+               group_rows_max=int(gsz.max()), top5_mask_share=float(srt[:5].sum() / max(vol.sum(), 1)), masks_with_any=int((vol > 0).sum()),
+               spearman_vol_vs_AT=float(spearmanr(pa, vol).correlation))
+    for a, b in ((0, 5), (6, 7), (8, 9), (10, 14)):
+        sel = (pa >= a) & (pa <= b)
+        row[f"median_vol_AT{a}-{b}"] = float(np.median(vol[sel])) if sel.any() else np.nan
+    return row, vol
+
+
+def setup_base():
+    """Reload everything batch 46 used (reads, seed-1 sketches and positions, truth, default minimap2 chains)."""
+    g = {}
+    g["names"], g["seqs"], g["rows"] = load_reads()
+    n = len(g["seqs"]); g["n"] = n; g["L"] = np.array([len(s) for s in g["seqs"]])
+    g["S"] = load_sketches(n); g["POS"], g["NTIE"], g["VAL"] = load_pos(n)
+    g["masks1"] = [[int(c) for c in line.strip()] for line in open(f"{W}/sk/m.txt")]
+    g["idx"] = {nm: i for i, nm in enumerate(g["names"])}
+    return g
+
+
+def paf_best_by_score(path, idx):
+    out = {}
+    for line in open(path):
+        p = line.rstrip("\n").split("\t"); qi, ti = idx[p[0]], idx[p[5]]
+        if qi == ti:
+            continue
+        tg = dict((x[:2], x[5:]) for x in p[12:])
+        ql, qs, qe, tl, ts, te = int(p[1]), int(p[2]), int(p[3]), int(p[6]), int(p[7]), int(p[8])
+        b2, e2 = (ts, te) if p[4] == "+" else (tl - te, tl - ts)
+        oh = min(qs, b2) + min(ql - qe, tl - e2); ml = max(qe - qs, e2 - b2)
+        rec = dict(q=qi, qs=qs, qe=qe, t=ti, ts=ts, te=te, bl=int(p[10]), cm=int(tg.get("cm", 0)), s1=int(tg.get("s1", 0)), rel=oh / ml, maplen=ml, strand=p[4])
+        for key in ((min(qi, ti), max(qi, ti), p[4]), (min(qi, ti), max(qi, ti))):
+            if key not in out or rec["s1"] > out[key]["s1"]:
+                out[key] = rec
+    return out
+
+
+def classify_sightings(slo, shi, sst, sg, slc, gratio, REC, BD, supp=1000, ratio_lo=3.0, ratio_hi=10.0):
+    """Batch-46 rules (Section 2 of its README), unchanged."""
+    cat = np.empty(len(slo), dtype=object)
+    oth = {"+": "-", "-": "+"}
+    gr = gratio[sg]
+    for t in range(len(slo)):
+        lo, hi, s = int(slo[t]), int(shi[t]), sst[t]
+        rec = REC.get((lo, hi), {})
+        if s in rec:
+            cat[t] = "recorded_overlap"; continue
+        m = BD.get((lo, hi, s))
+        if m is not None and m["s1"] >= supp:
+            cat[t] = "missed_overlap" if m["rel"] <= 1 else ("shared_repeat_aligned" if m["rel"] > 2 else "ambiguous"); continue
+        mo = BD.get((lo, hi, oth[s]))
+        if oth[s] in rec or (mo is not None and mo["s1"] >= supp):
+            cat[t] = "ambiguous"; continue
+        if slc[t]:
+            cat[t] = "low_complexity"
+        elif gr[t] >= ratio_hi:
+            cat[t] = "repeat_unaligned"
+        elif gr[t] < ratio_lo:
+            cat[t] = "composition"
+        else:
+            cat[t] = "unexplained"
+    return cat
+
+
+def key_positional(ku, S, POS, L, n):
+    """Matching masks (>= 14 shared bases), longest shared prefix and offset coherence (share within 500 bp of the median
+    offset, keys with >= 2 matching masks) for strand-labelled keys (lo, hi, neg)."""
+    N14 = np.zeros(len(ku), np.int16); COH = np.full(len(ku), np.nan); MAXY = np.zeros(len(ku), np.int8)
+    for c0 in range(0, len(ku), 20000):
+        blk = ku[c0:c0 + 20000]; lo, hi, neg = blk[:, 0], blk[:, 1], blk[:, 2].astype(bool)
+        a1 = lo.copy(); b1 = np.where(neg, hi + n, hi); a2 = lo + n; b2 = np.where(neg, hi, hi + n)
+        y1 = np.minimum(plen(S[a1] ^ S[b1]), 32); y2 = np.minimum(plen(S[a2] ^ S[b2]), 32)
+        u2 = y2 > y1; y = np.where(u2, y2, y1)
+        ra = np.where(u2, a2[:, None], a1[:, None]); rb = np.where(u2, b2[:, None], b1[:, None])
+        ks_ = np.arange(S.shape[1])[None, :]
+        pa, pb = POS[ra, ks_], POS[rb, ks_]
+        s_lo = np.where(ra < n, pa, L[lo][:, None] - pa - y); s_hi = np.where(rb < n, pb, L[hi][:, None] - pb - y)
+        d = np.where(neg[:, None], s_lo + s_hi + y, s_lo - s_hi).astype(np.float64)
+        mt = y >= MINK; n14 = mt.sum(1)
+        dm = np.where(mt & (n14[:, None] >= 2), d, np.nan)
+        with np.errstate(all="ignore"):
+            import warnings
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                med = np.nanmedian(dm, axis=1)
+        within = (np.abs(dm - med[:, None]) <= 500) & mt
+        N14[c0:c0 + 20000] = n14; MAXY[c0:c0 + 20000] = y.max(1)
+        COH[c0:c0 + 20000] = np.where(n14 >= 2, within.sum(1) / np.maximum(n14, 1), np.nan)
+    return N14, COH, MAXY
+
+
+def seed_run(seed, base, REC, BD, TRUE, outdir, label=None):
+    """Batch 48: the batch-46 measurements for one mask seed, with batch-46 thresholds unchanged."""
+    import subprocess, json
+    n, L, rows = base["n"], base["L"], base["rows"]
+    os.makedirs(outdir, exist_ok=True)
+    mf = f"{outdir}/m.txt"
+    if os.path.exists(mf):
+        os.remove(mf)
+    S, masks, _ = run_sketch(READS, f"{outdir}/sk", seed=seed, mask_file=mf)
+    pdir = f"{outdir}/pos"; os.makedirs(pdir, exist_ok=True)
+    subprocess.run([f"{W}/sketch_positions", READS, mf, "1", pdir], check=True, capture_output=True, env={**os.environ, "OMP_NUM_THREADS": "2"})
+    sh = (2 * n, M)
+    POS = np.fromfile(f"{pdir}/pos.bin", np.int32).reshape(sh); VAL = np.fromfile(f"{pdir}/val.bin", np.uint64).reshape(sh)
+    out = dict(seed=seed, values_equal_stored=int((VAL == S).sum()), cells=int(S.size))
+    G, sm, sa, sb, sg, sgn, sgsn, hist = level_groups(S, n)
+    row, vol = group_summary(label or f"seed {seed}", G, sm, n, masks); row.update(small_groups=sgn, small_sightings=sgsn)
+    out.update(row)
+    # sequence context of large-group cells and group 14-mer over-representation
+    cell = np.unique(np.concatenate([g[2].astype(np.int64) * M + g[0] for g in G]))
+    cr, ck = cell // M, cell % M
+    wins = windows(rows, cr, POS[cr, ck]); lc_cell = (dust_score(wins) >= 20) | (tandem_frac(wins) >= 0.8)
+    q, qcnt, qexp, _ = kmer_counts_and_model(rows, [g[1] for g in G])
+    gv = np.array([g[1] for g in G], np.uint64); ii = np.searchsorted(q, gv)
+    gratio = qcnt[ii] / qexp[ii]
+    slo, shi = np.minimum(sa % n, sb % n), np.maximum(sa % n, sb % n)
+    sst = np.where((sa >= n) != (sb >= n), "-", "+")
+    slc = lc_cell[np.searchsorted(cell, sa.astype(np.int64) * M + sm)] | lc_cell[np.searchsorted(cell, sb.astype(np.int64) * M + sm)]
+    cat = classify_sightings(slo, shi, sst, sg, slc, gratio, REC, BD)
+    cs = collections.Counter(cat)
+    order = np.argsort(sg, kind="stable"); bounds = np.searchsorted(sg[order], np.arange(len(G) + 1))
+    glab = []
+    for gi in range(len(G)):
+        cc = collections.Counter(cat[order[bounds[gi]:bounds[gi + 1]]]); top, nt = cc.most_common(1)[0]
+        glab.append(top if nt / sum(cc.values()) >= 0.5 else "mixed")
+    cg = collections.Counter(glab)
+    CATS_ = ["recorded_overlap", "missed_overlap", "shared_repeat_aligned", "ambiguous", "low_complexity", "repeat_unaligned", "composition", "unexplained"]
+    for c in CATS_:
+        out[f"sight_{c}"] = cs[c] / max(len(cat), 1); out[f"group_{c}"] = cg[c] / max(len(G), 1)
+    out["group_mixed"] = cg["mixed"] / max(len(G), 1)
+    # keys, matching masks and offset coherence
+    kk = np.stack([slo, shi, (sst == "-").astype(np.int64)], 1)
+    ku, kinv = np.unique(kk, axis=0, return_inverse=True)
+    N14, COH, MAXY = key_positional(ku, S, POS, L, n)
+    kstr = np.where(ku[:, 2] == 1, "-", "+")
+    tsel = np.array([(int(a), int(b), s) in TRUE for (a, b, _), s in zip(ku, kstr)])
+    rec = np.array([s in REC.get((int(a), int(b)), {}) for (a, b, _), s in zip(ku, kstr)])
+    uns = ~rec
+    out.update(keys=len(ku), truth_keys=int(tsel.sum()))
+    for lab, sel in (("truth", tsel), ("unsupported", uns)):
+        m2 = sel & (N14 >= 2)
+        out[f"{lab}_share_ge2"] = float(np.mean(N14[sel] >= 2)); out[f"{lab}_share_ge5"] = float(np.mean(N14[sel] >= 5))
+        out[f"{lab}_n14_median"] = float(np.median(N14[sel]))
+        out[f"{lab}_coherent_given_ge2"] = float(np.mean(COH[m2] >= 0.8)); out[f"{lab}_keys_ge2"] = int(m2.sum())
+    # incremental value of coherence (5-fold cross-validated logistic models, keys with >= 2 matching masks)
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.pipeline import make_pipeline
+    from sklearn.model_selection import StratifiedKFold, cross_val_predict
+    from sklearn.metrics import average_precision_score, roc_auc_score
+    lo_, hi_ = ku[:, 0], ku[:, 1]
+    m2 = (N14 >= 2) & (tsel | uns)
+    y = tsel[m2].astype(int)
+    Xb = np.column_stack([np.log(N14[m2]), MAXY[m2], np.log(L[lo_[m2]]), np.log(L[hi_[m2]])]); Xc = np.column_stack([Xb, COH[m2]])
+    cv = StratifiedKFold(5, shuffle=True, random_state=0)
+    for lab, X, sel in (("all_base", Xb, None), ("all_coh", Xc, None), ("n2to9_base", Xb, N14[m2] <= 9), ("n2to9_coh", Xc, N14[m2] <= 9)):
+        Xs, ys = (X, y) if sel is None else (X[sel], y[sel])
+        pr = cross_val_predict(make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)), Xs, ys, cv=cv, method="predict_proba")[:, 1]
+        out[f"auprc_{lab}"] = float(average_precision_score(ys, pr)); out[f"auroc_{lab}"] = float(roc_auc_score(ys, pr))
+    np.savez(f"{outdir}/keys_positional.npz", ku=ku, N14=N14, COH=COH, MAXY=MAXY, tsel=tsel, rec=rec)
+    np.save(f"{outdir}/per_mask_volume.npy", vol)
+    json.dump(out, open(f"{outdir}/summary.json", "w"), indent=1)
+    return out

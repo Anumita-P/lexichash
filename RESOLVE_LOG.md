@@ -1055,3 +1055,16 @@ Main numbers:
 
 New files: `batch46_addendum1.ipynb`, `coherence_stratified.csv`; `unfiltered_alignment_check.csv` updated with intervals.
 `literature/candidate_retrieval_log.md` Section 10: pointer to the addendum.
+
+## Batches 47-48 and batch 46 Addendum 2 (branch `seed-paper-experiments`, 12 Dec 2026)
+
+No retrieval change; batch-46 thresholds unchanged.
+- **batch 46 README Addendum 2 (D7):** Supplementary Section B read. P. falciparum reads are a degree-selected subset (degree
+  ≥ 40, minimap2 2.17, MAPQ 60). The truth file's partner counts were measured against the stated 5-20 (65.3% inside).
+- **batch 47:** order-3 Markov null. New `evaluation/pf_groups/markov_reads.c`; README, null summary, real groups present in the
+  null, per-mask volume, notebook.
+- **batch 48:** seeds 2-4 with the same function (`seed_run`, which reproduces batch 46 on seed 1). README, seed summary table,
+  per-seed JSON, notebook.
+- `evaluation/pf_groups/pf_groups_analysis.py`: functions added (`run_sketch`, `level_groups`, `group_summary`, `setup_base`,
+  `paf_best_by_score`, `classify_sightings`, `key_positional`, `seed_run`).
+- `literature/candidate_retrieval_log.md`: new dated Section 11.
