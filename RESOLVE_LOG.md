@@ -947,3 +947,14 @@ reverse complements added.
   its AUPRC values are not reproduced in either setting. Cause not found (no fixed seed in the original code; truth file from the
   Spectral Jaccard Similarity repository, the paper's own may differ).
 - `manuscript/main.tex` Section 3.2, strand paragraph: flag replaced by three sentences with these numbers.
+
+## Literature and analysis - score-aware candidate retrieval (branch `seed-paper-experiments`, 12 Dec 2026)
+
+No experiment, no code change. New file `literature/candidate_retrieval_log.md`: what our C++ and the authors' Python pair
+collection do (traversal, duplicates, the T = alpha*n budget and the Python float-equality budget bug), a per-paper log
+(Fagin-Lotem-Naor 2003 TA read in full; Xiao et al. 2009 top-k set similarity join and Theobald et al. 2004 via fetched full
+text; Akbarinia et al. 2011 corrigendum only; minimap and minimap2 read in full; MMDS ch. 3 and Gionis et al. 1999 via fetched
+full text), and the analysis: TA with level-wise sorted access from the prefix trees and O(1) random access is exact for every
+monotone score; cost O(n m k_max + m |D(d_s)|), not bounded in T for non-max scores; guarantees G1/G2/G3 separated; weaker
+guarantees (exact within C(t), per-run certificate, TA-theta, probabilistic). Second-mask refinement analysed as an LSH
+AND-construction (reduces chance collisions, not repeat/composition collisions).
