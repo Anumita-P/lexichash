@@ -394,6 +394,9 @@ def seed_run(seed, base, REC, BD, TRUE, outdir, label=None):
     G, sm, sa, sb, sg, sgn, sgsn, hist = level_groups(S, n)
     row, vol = group_summary(label or f"seed {seed}", G, sm, n, masks); row.update(small_groups=sgn, small_sightings=sgsn)
     out.update(row)
+    for t in (25, 50, 100):
+        out[f"groups_ge{t}"] = int(sum(c for sz, c in hist.items() if sz >= t))
+    out["masks_AT_ge10"] = int((pref_at_counts(masks) >= 10).sum())
     # sequence context of large-group cells and group 14-mer over-representation
     cell = np.unique(np.concatenate([g[2].astype(np.int64) * M + g[0] for g in G]))
     cr, ck = cell // M, cell % M
@@ -449,3 +452,71 @@ def seed_run(seed, base, REC, BD, TRUE, outdir, label=None):
     np.save(f"{outdir}/per_mask_volume.npy", vol)
     json.dump(out, open(f"{outdir}/summary.json", "w"), indent=1)
     return out
+
+
+# ---------------------------------------------------------------- batch 49: reference coordinates for groups
+import re as _re
+_CIG = _re.compile(r"(\d+)([MIDNSHP=X])")
+
+
+def load_ref_paf(path, idx):
+    """Alignments of reads to the reference (PAF with cg). Per read: list of dicts with aligned blocks for projection."""
+    by_read = collections.defaultdict(list)
+    for line in open(path):
+        p = line.rstrip("\n").split("\t")
+        tg = dict((x[:2], x[5:]) for x in p[12:])
+        if "cg" not in tg:
+            continue
+        r = idx[p[0]]
+        a = dict(qs=int(p[2]), qe=int(p[3]), strand=p[4], chrom=p[5], ts=int(p[7]), te=int(p[8]), mapq=int(p[11]), tp=tg.get("tp", "?"))
+        qb, tb, ln = [], [], []
+        qoff, t = 0, a["ts"]
+        for n_, op in _CIG.findall(tg["cg"]):
+            n_ = int(n_)
+            if op in "M=X":
+                qb.append(qoff); tb.append(t); ln.append(n_); qoff += n_; t += n_
+            elif op == "I":
+                qoff += n_
+            elif op in "DN":
+                t += n_
+        a["qb"], a["tb"], a["ln"] = np.array(qb), np.array(tb), np.array(ln)
+        by_read[r].append(a)
+    return by_read
+
+
+def project(alns, qpos):
+    """Reference positions of forward-read coordinate qpos under every alignment covering it: (chrom, tpos, strand, mapq, tp).
+    On '-' alignments the CIGAR runs along the reference with the query reverse-complemented, so the query offset counts
+    down from qe."""
+    out = []
+    for a in alns:
+        if not (a["qs"] <= qpos < a["qe"]):
+            continue
+        off = (qpos - a["qs"]) if a["strand"] == "+" else (a["qe"] - 1 - qpos)
+        j = np.searchsorted(a["qb"], off, side="right") - 1
+        if j < 0:
+            continue
+        if off < a["qb"][j] + a["ln"][j]:
+            out.append((a["chrom"], int(a["tb"][j] + off - a["qb"][j]), a["strand"], a["mapq"], a["tp"]))
+        else:  # inside an insertion: take the next aligned base
+            if j + 1 < len(a["qb"]):
+                out.append((a["chrom"], int(a["tb"][j + 1]), a["strand"], a["mapq"], a["tp"]))
+    return out
+
+
+def cluster_loci(pts, tol=200):
+    """Greedy clusters of (chrom, pos) within tol bp; returns list of member-index lists, largest first."""
+    order = sorted(range(len(pts)), key=lambda i: (pts[i][0], pts[i][1]))
+    cl, cur, last = [], [], None
+    for i in order:
+        c, x = pts[i]
+        if last is not None and c == last[0] and x - last[1] <= tol:
+            cur.append(i)
+        else:
+            if cur:
+                cl.append(cur)
+            cur = [i]
+        last = (c, x)
+    if cur:
+        cl.append(cur)
+    return sorted(cl, key=len, reverse=True)

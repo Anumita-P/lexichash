@@ -595,6 +595,44 @@ overlap graph), not a random genome sample.
 **Unresolved.** The tail beyond the null (repeats or local composition; no reference coordinates); one data set; four seeds; the
 exact rule behind the truth file.
 
+## 12. Twenty mask seeds and reference coordinates for the tail (added 13 Dec, batches 48 (extended) and 49)
+
+Reports: `evaluation/results/batch48/README.md` (Addendum 2) and `evaluation/results/batch49/README.md`.
+
+**Measured.**
+
+*Twenty seeds* (same reads, truth, code and thresholds):
+
+| | median | range |
+|---|---|---|
+| large-group sightings | 1.10M | 0.66M-1.57M (10th-90th pct 0.78M-1.34M) |
+| groups ≥ 100 rows | 21.5 | 11-37 |
+| truth keys on one offset (given ≥ 2 matching masks) | 0.737 | 0.721-0.749 |
+| unsupported keys on one offset | 0.089 | 0.061-0.135 |
+| coherence gain, AUPRC at 2-9 matching masks | +0.072 | +0.033 to +0.113 |
+
+*Sample and reference:*
+- SRR3194822 is P. falciparum 3D7 (BioProject PRJNA313199, BioSample SAMN04516664, PacBio RS II).
+- Reads were mapped to GCA_000002765.3 with minimap2 2.31 (map-pb, CIGAR, secondary alignments kept).
+- The projection was checked: 93% base agreement, against 33% one base off.
+
+*Tail groups:*
+- Of the 14 seed-1 groups with ≥ 100 rows, 12 are dispersed: members at 89-159 different loci, chance identity beyond the shared 14-18 bases, genome-common strings, all present in the null.
+- The other 2 sit at read-through junctions.
+- Over-represented groups (75): 30 junction artefacts, 32 dispersed, 3 multi-copy, 10 unresolved.
+- Junction-artefact groups hold 8.5% of all seed-1 large-group sightings.
+- 1,069 of the 2000 reads have an inverted duplicate of one locus. A 14-mer absent from 3D7 sits at the junction in 220 of the 235 motif reads that have one.
+
+**Interpretation.**
+- The large-group workload is composition-mask collisions at dispersed loci, plus a library artefact (hairpin read-through in unsplit reads, about half the reads). Multi-copy genomic repeats contribute almost nothing among the examined groups.
+- The adapter identity of the junction string is recalled, not verified.
+- The workload varies with the mask draw. The positional signal does not.
+
+**Unresolved.**
+- Seeds other than 1 were not mapped.
+- Whether the degree ≥ 40 read selection favoured palindromic reads.
+- How the truth file treats palindromic reads beyond its self lines.
+
 ## Coverage
 
 Fagin et al., the LexicHash paper and supplement, minimap and minimap2 were read as text. Xiao et al., Theobald et al., Gionis

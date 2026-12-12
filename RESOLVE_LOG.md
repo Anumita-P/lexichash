@@ -1079,3 +1079,17 @@ No retrieval change; batch-46 thresholds unchanged.
 - E3: the three claims and the cautions.
 
 New file: `coherence_gain_ci.csv`.
+
+## Batch 48 extension and batch 49 (branch `seed-paper-experiments`, 13 Dec 2026)
+
+No retrieval change; batch-46 thresholds unchanged.
+- **batch 48 Addendum 2:** seeds 5-20 (20 seeds in all).
+  - New: `seed_summary_20.csv`, `seed_distribution_20.csv`, `fig_seed_variability.png`, `summary_seed{1..20}.json`, notebook.
+  - `seed_run` now also records groups ≥ 25/50/100 rows and the count of masks with ≥ 10 A/T preferences (seeds 1-4 filled
+    from their sketches).
+- **batch 49 (new):** strain check (ENA/NCBI: SRR3194822 = P. falciparum 3D7); 3D7 reference GCA_000002765.3 downloaded from
+  NCBI (MD5 checked, not committed); minimap2 2.31 mapping; group records for 189 groups; read-through junction analysis.
+  - New functions in `pf_groups_analysis.py`: `load_ref_paf`, `project`, `cluster_loci`.
+  - New files: README, `group_records.csv`, `member_rows.csv`, `mapping_command.txt`, notebook.
+- **batch 47 Addendum 1:** the residual identified as read-through junction artefacts.
+- `literature/candidate_retrieval_log.md`: dated Section 12.

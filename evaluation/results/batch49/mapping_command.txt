@@ -1,0 +1,2 @@
+/tmp/relchk/minimap2-2.31_x64-linux/minimap2 -x map-pb -c --secondary=yes -N 50 -p 0.5 -t 2 pf3d7.fa /home/claude/b45/pf_reads.fasta
+2.31-r1302

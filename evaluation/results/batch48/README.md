@@ -80,3 +80,52 @@ The AUPRC rows come from a 5-fold cross-validated logistic model on log matching
 - the null is not a genome model;
 - four seeds show that the workload varies but do not characterise its distribution;
 - the truth file's degree distribution does not match the supplement's description, so it is not treated as a complete or uniformly defined set of overlaps.
+
+## Addendum 2 (13 Dec 2026): seeds 5-20 added (20 seeds in all)
+
+Everything is as in this batch: the same reads, truth, chains, sketch code and settings, and the batch-46 thresholds. Seeds
+5-20 are new mask draws. For every seed the recomputed values equal all 2,000,000 stored values. Files:
+- `seed_summary_20.csv`: one row per seed;
+- `seed_distribution_20.csv`: median, minimum, 10th and 90th percentiles, maximum;
+- `fig_seed_variability.png`;
+- `summary_seed{1..20}.json`.
+
+The 20 seeds are mask draws on one data set, not biological replicates. For seeds 5-20, AUPRC gains are point estimates without
+intervals.
+
+![Seed variability](fig_seed_variability.png)
+
+The figure has two panels:
+- (a) Large-group sightings per seed against the number of masks that prefer A or T at ≥ 10 of their first 14 positions. Seed 1 (batch 46) is circled.
+- (b) Share of keys on one offset (≥ 80% of matching masks within 500 bp of the median offset), among keys with ≥ 2 matching masks: truth vs unsupported, per seed.
+
+Across the 20 seeds:
+
+| Quantity | median | 10th-90th pct | range |
+|---|---|---|---|
+| large-group sightings | 1.10M | 0.78M-1.34M | 0.66M-1.57M |
+| large groups | 3,790 | 3,485-4,259 | 3,126-5,065 |
+| groups with ≥ 100 rows | 21.5 | 16-32.5 | 11-37 |
+| largest group (rows) | 335 | 254-510 | 220-971 |
+| volume share of the 5 heaviest masks | 0.29 | 0.24-0.38 | 0.22-0.55 |
+| Spearman, per-mask volume vs A/T preferences | 0.49 | 0.44-0.53 | 0.42-0.57 |
+| masks with ≥ 10 A/T preferences | 45 | 38-50 | 31-53 |
+| share of sightings in those masks | 0.45 | — | 0.35-0.66 |
+| sightings: composition / unexplained / over-represented | 0.73 / 0.17 / 0.07 | — | 0.63-0.87 / 0.07-0.28 / 0.02-0.16 |
+| sightings: low complexity / recorded overlap | 0.024 / 0.012 | — | 0.015-0.032 / 0.010-0.014 |
+| truth keys with ≥ 2 / ≥ 5 matching masks | 0.971 / 0.903 | — | 0.961-0.978 / 0.886-0.920 |
+| unsupported keys with ≥ 2 / ≥ 5 | 0.277 / 0.0015 | — | 0.227-0.335 / 0.0008-0.0061 |
+| truth keys on one offset, given ≥ 2 | 0.737 | 0.721-0.746 | 0.721-0.749 |
+| unsupported keys on one offset, given ≥ 2 | 0.089 | 0.062-0.111 | 0.061-0.135 |
+| AUPRC, all keys with ≥ 2: base / gain from coherence | 0.944 / +0.011 | — | 0.900-0.962 / +0.004-+0.017 |
+| AUPRC, 2-9 matching masks: base / gain | 0.659 / +0.072 | 0.569-0.730 / +0.047-+0.095 | 0.409-0.754 / +0.033-+0.113 |
+
+**Spearman across seeds**, total sightings against:
+- the number of masks with ≥ 10 A/T preferences: 0.43;
+- groups with ≥ 100 rows: 0.67;
+- the top-5 share: 0.64.
+
+**Interpretation (not measured).**
+- **What the A/T count leaves out.** The number of A/T-preferring masks alone explains only part of the variation in workload between seeds. The tail (very large groups) and the concentration in a few masks track total workload more closely: which strings the A/T-preferring masks happen to rank first matters, not only how many such masks there are.
+- **The positional signal is stable.** Across 20 mask draws it stays within narrow bounds (truth 0.72-0.75, unsupported 0.06-0.14). The coherence gain is positive in every seed.
+- **The base separation varies with the seed** (AUPRC at 2-9 matching masks 0.41-0.75).

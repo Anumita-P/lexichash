@@ -83,3 +83,15 @@ Obs/exp ratio of the 14-mer: median 1.03 for real groups found in a null, 2.1 fo
 - Real-read errors are not modelled separately.
 - Three replicates.
 - Group identity is matched by exact (mask, 14-mer).
+
+## Addendum 1 (13 Dec 2026): what the residual is (see batch 49)
+
+**Residual groups at read-through junctions.** Reference mapping (batch 49) places 30 seed-1 large groups at read-through junctions. These are reads with inverted duplicates of one locus, and the junction string is absent from 3D7. Those groups hold 56,265 sightings. All 30 are in the over-represented class, and none appears in any null replicate. This accounts for most of the over-represented class (68.8k) and is close to the real-vs-null excess (58-72k).
+
+**The heaviest real groups.** Of the 14 real groups with ≥ 100 rows:
+- 12 are dispersed collisions at 89-159 genomic loci and are present in the null;
+- 2 are junction artefacts.
+
+**Revised reading of what the null misses:**
+- mainly a sequencing-library artefact (hairpin read-through), not genomic repeats;
+- 3 of the 75 over-represented groups show members at several loci with shared sequence beyond the prefix.

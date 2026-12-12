@@ -53,5 +53,9 @@
  "auprc_n2to9_base": 0.7542976416158452,
  "auroc_n2to9_base": 0.9749465452427893,
  "auprc_n2to9_coh": 0.8029943240376081,
- "auroc_n2to9_coh": 0.9763555622859899
+ "auroc_n2to9_coh": 0.9763555622859899,
+ "groups_ge25": 329,
+ "groups_ge50": 58,
+ "groups_ge100": 14,
+ "masks_AT_ge10": 41
 }
