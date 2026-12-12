@@ -1,0 +1,11 @@
+set,pairs,any_chain,chain_score_median,score_ge1000_overlap_like
+control_truth,300,0.997,3849.0,0.807
+control_random,300,0.837,345.0,0.017
+recorded_overlap,300,0.997,1749.0,0.583
+missed_overlap,35,1.0,433.0,0.057
+shared_repeat_aligned,300,0.993,543.5,0.05
+ambiguous,300,0.967,466.5,0.03
+low_complexity,300,0.773,389.0,0.003
+repeat_unaligned,300,0.96,464.0,0.02
+composition,300,0.973,415.0,0.007
+unexplained,300,0.98,391.0,0.007

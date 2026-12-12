@@ -472,7 +472,7 @@ the bottom of the budget, not about missing true ones.
 **Decision rule: what is behind the large |D|/T.** Only P. falciparum has a large ratio. There, at level 14, 53% of pair
 emissions come from large groups (10 or more reads) whose pairs are mostly not recorded overlaps and whose shared prefix is
 not low complexity by a crude test (a base at 75% or more, A+T or G+C at 90% or more, or a period of 1-3 at 80% or more):
-repeat-like, by that test; 45% from small groups; 1.5% from flagged low-complexity groups. Its truth comes from minimap2, which
+repeat-like, by that test; 45% from small groups; 1.5% from flagged low-complexity groups. *[The low-complexity / repeat-like split is withdrawn: the test decoded values as mask ranks; see Section 10.]* Its truth comes from minimap2, which
 the original authors call possibly far from perfect, so some of these may be unrecorded overlaps. On CLR 99% of the volume at
 level 14 is in small groups; on HiFi 57% is in large groups of mostly overlapping pairs (genuine), 39% in small groups.
 
@@ -516,6 +516,49 @@ lexic_hash.cpp L820-858) runs both indices over every member of a group, so at l
 2 Etree(d) + sum |g| inner iterations, of which E(d) record a sighting (the rest are the reversed order, the diagonal and
 read-own-rc pairs). So the current loop's iteration count is about twice U; the U/T figures in Section 8 count sightings and
 self pairs, not loop iterations. No conclusion changes; any comparison of operation counts should say which is counted.
+
+## 10. What the large P. falciparum groups are, and where selected positions fall (added 12 Dec, batch 46; measurement only)
+
+Full report: `evaluation/results/batch46/README.md`; every cell in `batch46_pf_groups.ipynb`.
+
+**Measured.**
+- **Positions.**
+  - Selected positions are not stored in the sketch output.
+  - They were reconstructed with the sketch-speed selection code, unchanged. The recomputed values equal all 2,000,000 stored values, and the reference first phase agrees on 50,000 cells.
+- **Correction to Section 8.** Sketch values hold raw base codes, not mask ranks. Batch 45 decoded them as ranks (0 of 5000 correct), so its low-complexity / repeat-like split is withdrawn. Its overlap-based "genuine" share and all group counts stand.
+- **Large groups.** There are 3,126 large groups at level 14 with 660,944 sightings.
+  - Alignment evidence counts only for official minimap2 ava-pb chains scoring ≥ 1000. Unfiltered per-pair alignment gives such chains to 81% of truth pairs and 1.7% of random pairs.
+  - With that rule, sightings split as follows:
+
+    | category | share of sightings |
+    |---|---|
+    | expected by composition (14-mer count / order-3 Markov expectation < 3) | 69.1% |
+    | unexplained | 16.6% |
+    | over-represented, not aligned (≥ 10) | 10.3% |
+    | low complexity | 2.5% |
+    | recorded overlap | 1.4% |
+    | ambiguous | 0.2% |
+    | aligned missed overlap or aligned shared repeat | 0 |
+
+  - Groups: 89.8% composition. Under other thresholds composition takes 58-78% of sightings.
+- **Masks.** Large-group volume per mask rises with the number of A/T preferred bases among a mask's first 14 positions: median 45-152 sightings at 4-7, 14,644 at 12.
+- **True pairs.** For 2,494 truth pairs with a supported chain:
+  - 92.3% of the 38,002 matching masks lie inside the overlap in both reads, and 90.7% lie within 500 bp of the chain diagonal;
+  - over all masks, a read's selection lies in its overlap at the rate of the overlap's share of the read (0.53 vs 0.56).
+- **All large-group keys.** Truth keys match in ≥ 2 masks in 97.4% of cases. Unsupported keys match in exactly one mask in 67-86% of cases, and in ≥ 5 masks in at most 0.14%.
+- **Offset coherence.** Among keys with ≥ 2 matching masks, the share on one offset (≥ 80% within 500 bp) is 0.75 for truth keys and 0.06-0.15 for unsupported keys.
+
+**Interpretation.**
+- The large groups are mainly strings that composition makes common and that AT-preferring masks rank first. They are not mainly repeats or missed overlaps.
+- About a tenth of sightings involve over-represented short motifs.
+- Positional information already in the sketches separates true pairs, mainly through the number of matching masks; offset coherence adds to it where a pair matches more than once.
+- A coherent diagonal still does not prove an overlap (Winnowmap/minimap2 log, B3).
+
+**Unresolved.**
+- A direct test of the composition explanation: sketching reads simulated from the composition model. That is a new experiment and was not run.
+- Whether repeat-copy sharing holds, which needs reference coordinates.
+- Why the truth file records 12,125 pairs against a uniform-coverage bound of about 4,632.
+- How much the threshold on low complexity changes the result.
 
 ## Coverage
 

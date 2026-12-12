@@ -1018,3 +1018,24 @@ a new dated section, Addendum 1 (A1-A12). It covers:
 - B5: objective / search / reported result kept apart.
 - B6: exact MCAS complexity vs the unbounded practical heuristic.
 - B7: Winnowmap2's evidence boundary.
+
+## Batch 46 - P. falciparum large groups and selected positions (branch `seed-paper-experiments`, 12 Dec 2026)
+
+Measurement only, no method change.
+
+New files:
+- `evaluation/pf_groups/sketch_positions.cpp`: reconstructs selected positions by compiling sketch-speed `lexic_hash.cpp`
+  unchanged and calling its own selection functions; checked equal to all 2,000,000 stored values.
+- `evaluation/pf_groups/pf_groups_analysis.py`
+- `evaluation/results/batch46/`: README, notebook with every cell, tables, examples, figure.
+
+`literature/candidate_retrieval_log.md`:
+- Section 8: one pointer added, withdrawing the batch-45 low-complexity / repeat-like split. The values had been decoded as
+  mask ranks; they hold raw base codes.
+- New dated Section 10 with measured / interpretation / unresolved.
+
+Main numbers:
+- sightings: 69.1% composition, 16.6% unexplained, 10.3% over-represented, 2.5% low complexity, 1.4% recorded overlap,
+  0 with a supported alignment otherwise;
+- for true pairs, 92.3% of matching masks lie inside both reads' overlap;
+- 67-86% of unsupported keys match in only one mask.
