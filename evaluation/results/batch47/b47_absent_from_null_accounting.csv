@@ -1,0 +1,8 @@
+junction,label,count,sum,share_of_absent
+False,composition,706,48167,0.354
+False,low_complexity,7,1584,0.012
+False,mixed,1,628,0.005
+False,recorded_overlap,6,367,0.003
+False,repeat_unaligned,44,10543,0.077
+False,unexplained,192,18645,0.137
+True,repeat_unaligned,30,56265,0.413

@@ -624,7 +624,7 @@ Reports: `evaluation/results/batch48/README.md` (Addendum 2) and `evaluation/res
 - 1,069 of the 2000 reads have an inverted duplicate of one locus. A 14-mer absent from 3D7 sits at the junction in 220 of the 235 motif reads that have one.
 
 **Interpretation.**
-- The large-group workload is composition-mask collisions at dispersed loci, plus a library artefact (hairpin read-through in unsplit reads, about half the reads). Multi-copy genomic repeats contribute almost nothing among the examined groups.
+- The large-group workload is composition-mask collisions at dispersed loci, plus a library artefact (hairpin read-through in unsplit reads, about half the reads). Multi-copy genomic repeats contribute almost nothing among the examined groups. *[Corrected in Section 13.]*
 - The adapter identity of the junction string is recalled, not verified.
 - The workload varies with the mask draw. The positional signal does not.
 
@@ -632,6 +632,26 @@ Reports: `evaluation/results/batch48/README.md` (Addendum 2) and `evaluation/res
 - Seeds other than 1 were not mapped.
 - Whether the degree ≥ 40 read selection favoured palindromic reads.
 - How the truth file treats palindromic reads beyond its self lines.
+
+## 13. Corrected accounting and the truth file's self lines (added 13 Dec, batch 47 Addendum 2, batch 49 Addendum 1, batch 50)
+
+Reports: `evaluation/results/batch47/README.md` (Addendum 2), `evaluation/results/batch49/README.md` (Addendum 1), `evaluation/results/batch50/README.md`.
+
+**Correction to Section 12.** "Plus a library artefact" overstated the junction share and named an unverified cause.
+- Seed 1: 136,199 large-group sightings (20.6%) are in groups that no null forms. Junction groups hold 41.3% of these, composition-labelled groups 35.4%, unexplained 13.7%.
+- The term is now "forward/reverse read-through junction" until the junction strings are matched to a published adapter sequence.
+- "Multi-copy repeats contribute almost nothing" holds for the 189 placed groups only.
+
+**Measured (batch 50).**
+- Truth file self lines: 6,220 lines on 1,342 reads. At θ ≥ 0.2 they give 1,039 (read, strand) keys. For duplicated reads, self-alignment length tracks the duplicated span (Spearman 0.886, median ratio 2.08).
+- All 393 truth pairs true on both strands involve a duplicated read (one-strand pairs 54.3%, random 78.3%).
+- `lh_eval.py` drops self lines. The authors' `get_gt_df` / `get_overlaps` keeps them, and neither method can predict i = j. Under the authors' code, 22.6% of P. falciparum positives are unreachable (recall ceiling 0.774), assuming their figures used that path (not checked).
+
+**Unresolved.**
+- 265 self-line reads without a detected duplicate.
+- Selection enrichment needs the unpruned run (not approved).
+- Adapter identity.
+- How the published figures and the minimap2 baseline were scored.
 
 ## Coverage
 

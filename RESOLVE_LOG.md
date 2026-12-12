@@ -1093,3 +1093,20 @@ No retrieval change; batch-46 thresholds unchanged.
   - New files: README, `group_records.csv`, `member_rows.csv`, `mapping_command.txt`, notebook.
 - **batch 47 Addendum 1:** the residual identified as read-through junction artefacts.
 - `literature/candidate_retrieval_log.md`: dated Section 12.
+
+## Wording corrections and batch 50 (branch `seed-paper-experiments`, 13 Dec 2026)
+
+No retrieval change; no threshold change; no new download.
+- `evaluation/results/batch47/README.md`: Addendum 2 added. Pointers *[Corrected in Addendum 2]* appended to three lines: the
+  "about the size of the real reads' excess (58-72k)" bullet, the "close to the real-vs-null excess" sentence of Addendum 1, and
+  the "mainly a sequencing-library artefact (hairpin read-through)" bullet. Why: a difference of totals is not an accounting;
+  the group-by-group accounting (136,199 sightings absent from all nulls; junction groups 41.3%) replaces it. New files
+  `b47_absent_from_null_accounting.csv`, `addendum2_accounting.py`.
+- `evaluation/results/batch49/README.md`: Addendum 1 added. Pointers *[Corrected in Addendum 1]* appended to four lines in
+  Interpretation: "close to ... (58-72k)", "not split at the adapter", "multi-copy genomic repeats explain almost nothing",
+  "most of the residual is neither". Why: overstated share; unverified adapter cause renamed "forward/reverse read-through
+  junction"; repeat statement narrowed to the 189 placed groups.
+- New `evaluation/results/batch50/` (README, `read_table.csv`, `batch50_self_pairs.py`): self lines and both-strand truth pairs;
+  the authors' evaluator keeps i = j truth keys (1,039 at θ ≥ 0.2) that no method can predict; `lh_eval.py` drops them.
+- `literature/candidate_retrieval_log.md`: new Section 13; pointer *[Corrected in Section 13]* appended to the first
+  interpretation bullet of Section 12.

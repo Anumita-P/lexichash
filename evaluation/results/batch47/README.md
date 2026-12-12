@@ -71,7 +71,7 @@ Obs/exp ratio of the 14-mer: median 1.03 for real groups found in a null, 2.1 fo
 - **What it does not reproduce.**
   - The heaviest groups: 14 real groups have ≥ 100 rows against 1 per null.
   - The higher concentration in a few masks.
-  - The over-represented strings: 1.3% of those groups appear in any null. That 69k-sighting class is about the size of the real reads' excess over the null (58-72k).
+  - The over-represented strings: 1.3% of those groups appear in any null. That 69k-sighting class is about the size of the real reads' excess over the null (58-72k). *[Corrected in Addendum 2.]*
   - The real reads also have fewer large groups (3,126 vs about 4,170) but more sightings per group in the tail.
   
   These departures are what repeats or local composition variation would add. The null cannot say which.
@@ -86,12 +86,35 @@ Obs/exp ratio of the 14-mer: median 1.03 for real groups found in a null, 2.1 fo
 
 ## Addendum 1 (13 Dec 2026): what the residual is (see batch 49)
 
-**Residual groups at read-through junctions.** Reference mapping (batch 49) places 30 seed-1 large groups at read-through junctions. These are reads with inverted duplicates of one locus, and the junction string is absent from 3D7. Those groups hold 56,265 sightings. All 30 are in the over-represented class, and none appears in any null replicate. This accounts for most of the over-represented class (68.8k) and is close to the real-vs-null excess (58-72k).
+**Residual groups at read-through junctions.** Reference mapping (batch 49) places 30 seed-1 large groups at read-through junctions. These are reads with inverted duplicates of one locus, and the junction string is absent from 3D7. Those groups hold 56,265 sightings. All 30 are in the over-represented class, and none appears in any null replicate. This accounts for most of the over-represented class (68.8k) and is close to the real-vs-null excess (58-72k). *[Corrected in Addendum 2.]*
 
 **The heaviest real groups.** Of the 14 real groups with ≥ 100 rows:
 - 12 are dispersed collisions at 89-159 genomic loci and are present in the null;
 - 2 are junction artefacts.
 
 **Revised reading of what the null misses:**
-- mainly a sequencing-library artefact (hairpin read-through), not genomic repeats;
+- mainly a sequencing-library artefact (hairpin read-through), not genomic repeats; *[Corrected in Addendum 2.]*
 - 3 of the 75 over-represented groups show members at several loci with shared sequence beyond the prefix.
+
+## Addendum 2 (13 Dec 2026): corrected accounting of what the null misses
+
+This corrects three statements above, each marked *[Corrected in Addendum 2]*. The original text stays as written.
+
+**What was wrong.** Comparing the junction groups' 56k sightings with the 58-72k gap in total sightings between real reads and nulls is not an accounting. That gap is a difference of two totals. The real reads also lack groups that the nulls form, so the gap understates what the null fails to reproduce.
+
+**The accounting by group (seed 1).** 136,199 of the 660,944 sightings in large groups (20.6%) are in groups that appear in no null replicate. Matching is exact on (mask, 14-mer), as above. By batch-46 label and junction share (batch 49):
+
+| absent from all nulls | groups | sightings | share of the 136,199 |
+|---|---|---|---|
+| junction groups (all labelled over-represented) | 30 | 56,265 | 41.3% |
+| composition | 706 | 48,167 | 35.4% |
+| unexplained | 192 | 18,645 | 13.7% |
+| over-represented, not at a junction | 44 | 10,543 | 7.7% |
+| low complexity, mixed, recorded overlap | 14 | 2,579 | 1.9% |
+
+Table: `b47_absent_from_null_accounting.csv`. All 30 junction groups are absent from the nulls.
+
+**Corrected reading.**
+- Junction groups are the largest single part of what the null misses, about two fifths. They are not "most" of it.
+- Composition-labelled groups the null did not form make up about a third. Unexplained groups make up about a seventh.
+- "Read-through" here means forward/reverse read-through junctions. That is a read holding an inverted duplicate of one locus. Calling it a hairpin-adapter read-through, or "a library artefact", waits on checking the junction string against a published PacBio adapter sequence. That check has not been done.

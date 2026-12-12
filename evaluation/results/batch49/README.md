@@ -104,17 +104,17 @@ Medians by set:
 ## Interpretation (not measured)
 
 - **The heaviest groups are dispersed collisions, not multi-copy repeats.** Apart from the two artefacts, the groups with ≥ 100 rows are formed by reads from many different genomic places that happen to contain a common A/T-rich string of 14-18 shared bases ranked first by the mask. That is the composition-mask mechanism of batch 47 at its most extreme. No examined group showed members at several loci sharing sequence beyond the prefix, except 3 of the 75 over-represented groups.
-- **The over-null excess is mostly a library artefact, not genome structure.** About 56k sightings sit at read-through junctions, which is most of the over-represented class (68.8k) and close to the real-vs-null excess of batch 47 (58-72k).
-  - The junction motif is absent from 3D7 and sits between inverted duplicates of the same locus. That is the signature of the polymerase reading through a SMRTbell hairpin adapter into the reverse strand, in reads that were not split at the adapter.
+- **The over-null excess is mostly a library artefact, not genome structure.** About 56k sightings sit at read-through junctions, which is most of the over-represented class (68.8k) and close to the real-vs-null excess of batch 47 (58-72k). *[Corrected in Addendum 1.]*
+  - The junction motif is absent from 3D7 and sits between inverted duplicates of the same locus. That is the signature of the polymerase reading through a SMRTbell hairpin adapter into the reverse strand, in reads that were not split at the adapter. *[Corrected in Addendum 1.]*
   - The adapter sequence itself was not checked against a PacBio source. To my recollection, both artefact 14-mers are pieces of the SMRTbell adapter (one from each strand), but this is memory, not a verified match.
 - **The data set itself.** About half the reads look like insert + reverse-complement chimeras. This concerns the data, not LexicHash. It bears on:
   - the truth file's self lines;
   - the "ambiguous" pairs that match on both strands;
   - the supplement's degree ≥ 40 selection. A palindromic read can overlap a neighbour on both strands, which may have favoured such reads (not tested).
 - **Against the reviewer's three possibilities:**
-  - multi-copy genomic repeats explain almost nothing of the examined tail (3 of 189 groups);
+  - multi-copy genomic repeats explain almost nothing of the examined tail (3 of 189 groups); *[Corrected in Addendum 1.]*
   - local composition explains the heavy dispersed groups;
-  - most of the residual is neither: it is a sequencing-library artefact.
+  - most of the residual is neither: it is a sequencing-library artefact. *[Corrected in Addendum 1.]*
 
 ## Limits
 
@@ -132,3 +132,12 @@ Medians by set:
 - `../../pf_groups/pf_groups_analysis.py`: `load_ref_paf`, `project`, `cluster_loci`
 
 The reference and the PAF are not committed (23 MB and 20 MB). They are re-creatable from the command above.
+
+## Addendum 1 (13 Dec 2026): wording corrections
+
+These correct four statements in the interpretation, each marked *[Corrected in Addendum 1]*. The measurements are unchanged.
+
+1. **"Mostly a library artefact" and "close to 58-72k".** The comparison of totals was not an accounting. Batch 47 Addendum 2 gives it group by group. Of the seed-1 sightings in groups that no null forms (136,199, 20.6% of all), the 30 junction groups hold 56,265 (41.3%). Composition-labelled groups hold 48,167 (35.4%) and unexplained groups 18,645 (13.7%). The junction groups are the largest single part of the over-null residual, not most of it.
+2. **"Hairpin read-through" and "sequencing-library artefact".** Until the junction strings are matched to a published PacBio adapter sequence, the term is **forward/reverse read-through junction**: a read holding an inverted duplicate of one locus, with a string absent from 3D7 between the copies. The adapter explanation is a hypothesis.
+3. **"Multi-copy genomic repeats explain almost nothing."** The finding holds only for the 189 reference-placed groups examined (3 of 189). The 100 composition groups are a random sample, and unsampled groups were not placed.
+4. **"Most of the residual is neither."** Replaced by item 1: about two fifths of what the null misses sits at such junctions.
