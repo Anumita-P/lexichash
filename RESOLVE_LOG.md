@@ -1068,3 +1068,14 @@ No retrieval change; batch-46 thresholds unchanged.
 - `evaluation/pf_groups/pf_groups_analysis.py`: functions added (`run_sketch`, `level_groups`, `group_summary`, `setup_base`,
   `paf_best_by_score`, `classify_sightings`, `key_positional`, `seed_run`).
 - `literature/candidate_retrieval_log.md`: new dated Section 11.
+
+## Batch 48, Addendum 1 (branch `seed-paper-experiments`, 12 Dec 2026)
+
+`evaluation/results/batch48/README.md` Addendum 1:
+- E1: 95% read-cluster bootstrap intervals for the AUPRC gain from coherence. All four seeds are above zero: overall
+  0.005-0.015; at 2-9 matching masks 0.036-0.104.
+- E2: the 2-9 gain range corrected to 0.049-0.088; the subset was post hoc for seed 1 and pre-specified for seeds 2-4; seeds are
+  not independent replicates; alignment features not added (circular with the truth).
+- E3: the three claims and the cautions.
+
+New file: `coherence_gain_ci.csv`.

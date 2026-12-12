@@ -50,3 +50,33 @@ The AUPRC rows come from a 5-fold cross-validated logistic model on log matching
 - One data set (P. falciparum).
 - Truth from the original authors (minimap2 2.17, degree-selected reads; batch 46 Addendum 2).
 - The models are one cross-validation split each, with no interval.
+
+## Addendum 1 (12 Dec 2026, after review)
+
+**E1. Intervals for the coherence gain** (`coherence_gain_ci.csv`).
+- Gain in AUPRC from adding offset coherence, using out-of-fold predictions from the same 5-fold models.
+- 95% intervals from 500 bootstrap resamples of reads: keys resampled together by their lower-indexed read, so that keys sharing a read are not treated as independent.
+
+| seed | keys ≥ 2 (truth) | gain, all | 95% interval | keys 2-9 (truth) | gain, 2-9 | 95% interval |
+|---|---|---|---|---|---|---|
+| 1 | 133,814 (2,150) | 0.0068 | 0.0048-0.0089 | 132,247 (584) | 0.049 | 0.036-0.062 |
+| 2 | 319,442 (2,623) | 0.0121 | 0.0091-0.0152 | 317,507 (690) | 0.088 | 0.070-0.104 |
+| 3 | 189,342 (2,253) | 0.0079 | 0.0057-0.0101 | 187,694 (607) | 0.062 | 0.044-0.082 |
+| 4 | 400,688 (2,608) | 0.0081 | 0.0065-0.0098 | 398,808 (735) | 0.060 | 0.045-0.073 |
+
+**E2. Corrections to how the results are quoted.**
+- **The 2-9 gain** spans +0.049 to +0.088 across the four seeds. Seed 1 gives 0.049, so a quoted range of +0.060 to +0.088 leaves it out.
+- **When the 2-9 subset was defined.** It was chosen in batch 46 after the seed-1 stratified table had been seen, so seed 1 is not a pre-specified test of it. For seeds 2-4 it was fixed before they ran.
+- **What the four seeds are not.** They are four mask configurations on the same reads, truth and models. They are not independent biological replicates, so the gains are replications in mask choice only.
+- **Alignment characteristics as a control.** Adding them to the model was not done. Truth is defined from minimap2 alignments, so they would partly encode the label.
+
+**E3. Claims as they now stand** (kept separate, following the review):
+1. **Workload mechanism.** A composition-preserving order-3 null reproduces most of the large-group workload and much of its per-mask distribution. Its residual (the heaviest groups, the over-represented strings) is not attributed to repeats.
+2. **Workload variability.** The volume and concentration of the workload depend on the mask seed: 2.4-fold across four seeds; the top-5-mask share 0.23-0.32. Its broad composition-associated pattern persists.
+3. **Discrimination.** True pairs accumulate matches at one offset more often than unsupported pairs: 0.72-0.75 vs 0.07-0.11, given ≥ 2 matching masks. Coherence adds AUPRC with intervals above zero in every seed. Most of it comes where the match count is ambiguous.
+
+**Cautions that apply to all three:**
+- the reads are degree-selected (batch 46 Addendum 2);
+- the null is not a genome model;
+- four seeds show that the workload varies but do not characterise its distribution;
+- the truth file's degree distribution does not match the supplement's description, so it is not treated as a complete or uniformly defined set of overlaps.
