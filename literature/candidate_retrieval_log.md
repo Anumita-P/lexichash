@@ -342,7 +342,7 @@ all-pairs evaluation does) costs m C(n, 2). Exact retrieval is worth having only
 For two unrelated reads of length L, the lexicographic minima under a random mask share about log4(L) leading bases with
 every read (each read has about L candidate starts), so roughly P(y >= d) ~ 4^(log4 L - d) per mask and
 P(max over m masks >= d) ~ m 4^(log4 L - d). Then |D(d)| ~ C(n, 2) m 4^(log4 L - d) + (true pairs), which falls to about n
-pairs when d ~ log4(n m L / 2). For L = 10 kb and m = 500, that is about 18 at n = 1,000 and about 21 at n = 113,000 (the
+pairs when d ~ log4(n m L / 2). For L = 10 kb and m = 500, that is about 16 at n = 1,000 and about 19 at n = 113,000 (the
 full E. coli set). Each level below that multiplies the work by about 4.
 
 So, roughly: exact top-T under the new scores stays near-linear only when the T-th score s_T is at least about
