@@ -1110,3 +1110,9 @@ No retrieval change; no threshold change; no new download.
   the authors' evaluator keeps i = j truth keys (1,039 at θ ≥ 0.2) that no method can predict; `lh_eval.py` drops them.
 - `literature/candidate_retrieval_log.md`: new Section 13; pointer *[Corrected in Section 13]* appended to the first
   interpretation bullet of Section 12.
+
+## Batch 48, Addendum 3 (branch `seed-paper-experiments`, 13 Dec 2026)
+
+`evaluation/results/batch48/README.md` Addendum 3: 95% read-cluster bootstrap intervals for the coherence AUPRC gain, seeds 5-20
+(new file `coherence_gain_ci_5to20.csv`). All lower bounds above zero over 20 seeds. `literature/candidate_retrieval_log.md`
+Section 13: one measured line added. No retrieval or threshold change.

@@ -129,3 +129,35 @@ Across the 20 seeds:
 - **What the A/T count leaves out.** The number of A/T-preferring masks alone explains only part of the variation in workload between seeds. The tail (very large groups) and the concentration in a few masks track total workload more closely: which strings the A/T-preferring masks happen to rank first matters, not only how many such masks there are.
 - **The positional signal is stable.** Across 20 mask draws it stays within narrow bounds (truth 0.72-0.75, unsupported 0.06-0.14). The coherence gain is positive in every seed.
 - **The base separation varies with the seed** (AUPRC at 2-9 matching masks 0.41-0.75).
+
+## Addendum 3 (13 Dec 2026): intervals for seeds 5-20
+
+Same method as Addendum 1 (E1): 95% read-cluster bootstrap, 500 resamples, cross-validated logistic AUPRC with vs without offset coherence. Same reads, truth (3,568 keys, self lines excluded), code and thresholds.
+
+| seed | gain, all keys [95% CI] | gain, 2-9 matching masks [95% CI] |
+|---|---|---|
+| 5 | +0.0123 [0.0096, 0.0154] | +0.0872 [0.0668, 0.1066] |
+| 6 | +0.0119 [0.0094, 0.0148] | +0.0743 [0.0600, 0.0898] |
+| 7 | +0.0091 [0.0067, 0.0115] | +0.0593 [0.0459, 0.0735] |
+| 8 | +0.0153 [0.0120, 0.0187] | +0.0962 [0.0789, 0.1134] |
+| 9 | +0.0089 [0.0067, 0.0110] | +0.0649 [0.0480, 0.0812] |
+| 10 | +0.0169 [0.0137, 0.0207] | +0.1126 [0.0908, 0.1364] |
+| 11 | +0.0119 [0.0091, 0.0147] | +0.0719 [0.0579, 0.0865] |
+| 12 | +0.0122 [0.0096, 0.0154] | +0.0869 [0.0681, 0.1075] |
+| 13 | +0.0063 [0.0047, 0.0082] | +0.0535 [0.0395, 0.0704] |
+| 14 | +0.0083 [0.0061, 0.0108] | +0.0503 [0.0355, 0.0620] |
+| 15 | +0.0045 [0.0033, 0.0060] | +0.0328 [0.0223, 0.0429] |
+| 16 | +0.0036 [0.0019, 0.0052] | +0.0329 [0.0229, 0.0438] |
+| 17 | +0.0144 [0.0113, 0.0176] | +0.0919 [0.0730, 0.1125] |
+| 18 | +0.0112 [0.0087, 0.0134] | +0.0796 [0.0640, 0.0940] |
+| 19 | +0.0110 [0.0085, 0.0135] | +0.0948 [0.0682, 0.1166] |
+| 20 | +0.0101 [0.0077, 0.0128] | +0.0729 [0.0512, 0.0952] |
+
+**Over all 20 seeds (seeds 1-4 from Addendum 1):**
+- Every lower bound is above zero, in both strata.
+- All keys: median gain +0.0106 (range +0.0036 to +0.0169). The lowest lower bound is 0.0019 (seed 16).
+- 2-9 matching masks: median +0.0724 (range +0.0328 to +0.1126). The lowest lower bound is 0.0223 (seed 15).
+
+The size of the gain depends on the mask draw, by a factor of about 3.5 at 2-9 matching masks. Its sign does not.
+
+File: `coherence_gain_ci_5to20.csv` (seeds 1-4 stay in `coherence_gain_ci.csv`).

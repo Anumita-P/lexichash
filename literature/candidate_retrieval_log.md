@@ -647,6 +647,8 @@ Reports: `evaluation/results/batch47/README.md` (Addendum 2), `evaluation/result
 - All 393 truth pairs true on both strands involve a duplicated read (one-strand pairs 54.3%, random 78.3%).
 - `lh_eval.py` drops self lines. The authors' `get_gt_df` / `get_overlaps` keeps them, and neither method can predict i = j. Under the authors' code, 22.6% of P. falciparum positives are unreachable (recall ceiling 0.774), assuming their figures used that path (not checked).
 
+- Seeds 5-20 intervals (batch 48 Addendum 3): every 95% lower bound of the coherence gain is above zero over all 20 seeds. At 2-9 matching masks the lowest lower bound is 0.022 (seed 15).
+
 **Unresolved.**
 - 265 self-line reads without a detected duplicate.
 - Selection enrichment needs the unpruned run (not approved).
