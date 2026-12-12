@@ -958,3 +958,14 @@ full text), and the analysis: TA with level-wise sorted access from the prefix t
 monotone score; cost O(n m k_max + m |D(d_s)|), not bounded in T for non-max scores; guarantees G1/G2/G3 separated; weaker
 guarantees (exact within C(t), per-run certificate, TA-theta, probabilistic). Second-mask refinement analysed as an LSH
 AND-construction (reduces chance collisions, not repeat/composition collisions).
+
+## Batch 45 - retrieval workload measured on existing data sets (branch `seed-paper-experiments`, 12 Dec 2026)
+
+Measurement only, no method change. New: `evaluation/retrieval_workload.py`, `evaluation/retrieval_workload_summary.py`,
+`evaluation/results/batch45/` (keyscore.c, run_all.sh, per_dataset/*.json for 54 sets, per_dataset_long.csv, per_dataset.md,
+by_kind.md, README). Sketches regenerated with the stored runs' binary and settings (seed 1); stored seed-1 all-pairs AUPRC
+reproduced to 3.3e-16 on 53 sets. `literature/candidate_retrieval_log.md` Section 8 (dated) holds the findings: certificate passes
+on all HiFi and Nanopore sets for every score, fails on CLR for the mean of the top 100 and the all-masks decay at T = 5n (budget
+larger than the true pairs; 99% of true pairs are in grouped pairs, D(14) = 3.0 T); |D| is 1.1-5.5 T except P. falciparum (94 T,
+repeat-like large groups, few heavy masks); work dominated by across-mask rediscovery (76-99.5%) and within-mask nesting
+(80-88%); null-model level prediction not supported (observed 19-32 against 15.5-16.8).

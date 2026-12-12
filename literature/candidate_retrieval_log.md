@@ -418,6 +418,76 @@ highest frontiers, so no schedule can leave many masks behind: none for max y or
 K(s - e)/(32 - e) masks for top-K-type scores. The useful scheduling question is therefore narrow: whether a few masks are
 much more expensive than the others, which measurement 5 of Section 6.2 answers.
 
+## 8. Measured workload (added 12 Dec, batch 45; measurement of existing data only)
+
+Data: 41 NCTC sets (CLR), 12 real E. coli sets (6 HiFi, 6 Nanopore) and the real P. falciparum set, mask seed 1, 500 masks,
+T = 5n strand-labelled pairs (the pipeline's budget; T = n reported for comparison). Sketches were regenerated with the stored
+runs' binary and settings and reproduce their stored AUPRC exactly (largest difference 3.3e-16). Costs are operation counts,
+not timings. Tables: `evaluation/results/batch45/` (`by_kind.md`, `per_dataset.md`, raw `per_dataset/*.json`).
+
+**Medians per read type, T = 5n** (D = distinct pairs at the stop level, or at 14 when the certificate fails; K = (pair, mask)
+incidences; E = row-pair emissions, i.e. the work of the once-per-mask enumeration of Section 7A; U = what the current code
+visits, nested groups):
+
+| type | score | certificate | stop level | D/T | K/T | E/T | U/T | across-mask repeats | nesting repeats | top-5 masks' share |
+|---|---|---|---|---|---|---|---|---|---|---|
+| CLR (41) | max y | 41/41 | 16 | 1.06 | 6.3 | 6.3 | 33.8 | 0.82 | 0.82 | 0.021 |
+| CLR (41) | mean of top 100 | 0/41 | - (14) | 3.04 | 13.7 | 13.7 | 68.7 | 0.76 | 0.80 | 0.023 |
+| CLR (41) | exp-decay 0.02, all | 0/41 | - (14) | 3.04 | 13.7 | 13.7 | 68.7 | 0.76 | 0.80 | 0.023 |
+| HiFi (6) | every score but the count | 6/6 | 32 | 2.64 | 497 | 650 | 650 | 0.995 | 0 | 0.011 |
+| Nanopore (6) | max y | 6/6 | 32 | 1.79 | 14.8 | 14.9 | 14.9 | 0.88 | 0 | 0.018 |
+| Nanopore (6) | mean of top 100 | 6/6 | 15 | 4.75 | 85.6 | 88.6 | 733 | 0.94 | 0.88 | 0.025 |
+| Nanopore (6) | exp-decay 0.02, all | 6/6 | 17 | 3.04 | 67.6 | 69.6 | 563 | 0.95 | 0.88 | 0.023 |
+| P. falciparum (1) | max y | pass | 26 | 1.07 | 1.4 | 1.4 | 5.6 | 0.24 | 0.73 | 0.26 |
+| P. falciparum (1) | mean of top 100 | fail | - (14) | 94.3 | 120 | 120 | 279 | 0.22 | 0.57 | 0.14 |
+
+Reverse-complement pairing repeats (1 - K/E) were 0.24 on HiFi at level 32 and at most 0.03 elsewhere; self pairs of a read
+with its own reverse complement were 6% of the P. falciparum tree volume at level 26 and under 1% elsewhere.
+
+**1. Does exact retrieval stay in the O(n m k + m |D|) regime?** For CLR, HiFi and Nanopore, yes in distinct pairs: |D| at the
+stop level (or at 14) is 1.1 to 5.5 times T. The work is not set by |D| but by how often each pair is rediscovered:
+76-99.5% of (pair, mask) incidences are repeats across masks (on HiFi a pair at level 32 appears in about 190 of 500 masks),
+and in the current nested enumeration a further 80-88% of visits repeat the same pair within a mask. Measured in emissions per
+T, exact retrieval under the mean of the top 100 costs 13.7 on CLR (within grouped pairs), 89 on Nanopore and 650 on HiFi,
+against 34, 15 and 650 for what the current max-y code visits. So on CLR it costs less than the current code (once-per-mask
+enumeration removes the nesting), on HiFi the same, on Nanopore about 6 times more. P. falciparum is the exception: |D(14)| is
+94 times T, and exact retrieval costs about 21 times the current code's visits.
+
+**2. Do a few masks do disproportionate work?** Not on CLR, HiFi or Nanopore: the 5 heaviest of 500 masks carry 1.1-2.5% of
+emissions (uniform would be 1%), the heaviest mask 1.3-3.3 times the median. On P. falciparum, yes: 14% (level 14) to 26%
+(level 26), the heaviest mask 43-125 times the median, Gini 0.54-0.62. Per-mask scheduling (Section 6) could therefore matter
+only on such genomes.
+
+**3. Where does the certificate hold?** HiFi and Nanopore: every score, every set. CLR: max y, the count and the
+likelihood-style score on 41/41; the mean of the top 100 and the all-masks decay on 0/41, the top-100 decay on 1/41. P.
+falciparum: max y, the count and the likelihood-style score only. With T = n, CLR passes for the top-100 decay on 41/41 and the
+all-masks decay on 14/41, still 0/41 for the mean of the top 100.
+
+**Why CLR fails, and why it matters less than it seems.** With T = 5n, the budget exceeds the true pairs (true pairs / T,
+median 0.64), so the T-th score falls among false pairs (mean of top 100: 8.2 on NCTC1080 against the bound 13), and pairs that
+share no group cannot be bounded below 13. But 99% of true pairs (at least 96% in every set) lie inside the grouped set, and
+exact retrieval within it (guarantee G2) needs only 3.0 times T distinct pairs. The failure is about ranking false pairs at
+the bottom of the budget, not about missing true ones.
+
+**Decision rule: what is behind the large |D|/T.** Only P. falciparum has a large ratio. There, at level 14, 53% of pair
+emissions come from large groups (10 or more reads) whose pairs are mostly not recorded overlaps and whose shared prefix is
+not low complexity by a crude test (a base at 75% or more, A+T or G+C at 90% or more, or a period of 1-3 at 80% or more):
+repeat-like, by that test; 45% from small groups; 1.5% from flagged low-complexity groups. Its truth comes from minimap2, which
+the original authors call possibly far from perfect, so some of these may be unrecorded overlaps. On CLR 99% of the volume at
+level 14 is in small groups; on HiFi 57% is in large groups of mostly overlapping pairs (genuine), 39% in small groups.
+
+**Model against observation.** The null model of Section 6.1 predicted that false pairs reaching a level in some mask number
+about n at levels 15.5-16.8 (median per type). Observed: 19 on CLR (range 16-30), 31 on P. falciparum and 32 on HiFi and
+Nanopore. 25-52% of those false pairs have a recorded overlap below the 0.2 threshold, which the model leaves out; repeats and
+composition are also outside it. The prediction is not supported as it stands.
+
+**Reading.** Exact score-aware retrieval is practical on HiFi and Nanopore (certified, |D| a few times T) and, in the
+within-groups form, on CLR; its cost there is dominated by rediscovery across masks, which is a constant factor per pair rather
+than a growth in |D|. It is not practical as is on P. falciparum, where repeat-like large groups and a few heavy masks dominate;
+that is the case for bounded group expansion or a different traversal. Limits: one mask seed; T counts strand-labelled pairs;
+real-read truth from unique mappings and P. falciparum truth from minimap2; the composition test is crude; operation counts are
+not run times.
+
 ## Coverage
 
 Fagin et al., the LexicHash paper and supplement, minimap and minimap2 were read as text. Xiao et al., Theobald et al., Gionis
