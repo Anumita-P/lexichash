@@ -969,3 +969,11 @@ on all HiFi and Nanopore sets for every score, fails on CLR for the mean of the 
 larger than the true pairs; 99% of true pairs are in grouped pairs, D(14) = 3.0 T); |D| is 1.1-5.5 T except P. falciparum (94 T,
 repeat-like large groups, few heavy masks); work dominated by across-mask rediscovery (76-99.5%) and within-mask nesting
 (80-88%); null-model level prediction not supported (observed 19-32 against 15.5-16.8).
+
+## Audit of batch 45 definitions (branch `seed-paper-experiments`, 12 Dec 2026)
+
+New: `evaluation/audit_retrieval_workload.py` (independent recomputation from sketches by numpy XOR, no prefix trees, no
+keyscore.c). `literature/candidate_retrieval_log.md`: new Section 9 (dated) with the definitions of keys, grades, D, K, E,
+Etree, U, s_T and stop levels; result 54/54 sets with zero mismatches; what the audit does not cover (shared binary and
+definitions; truth, recall, composition not recomputed); and a note that the C++ loop executes sum |g|^2 = 2 Etree + sum |g|
+iterations per level, so Section 8's U counts unordered row pairs, about half the loop iterations. No result changed.

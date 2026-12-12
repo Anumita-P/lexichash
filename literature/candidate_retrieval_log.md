@@ -488,6 +488,35 @@ that is the case for bounded group expansion or a different traversal. Limits: o
 real-read truth from unique mappings and P. falciparum truth from minimap2; the composition test is crude; operation counts are
 not run times.
 
+## 9. Independent audit of the Section 8 definitions (added 12 Dec, after the third review)
+
+**What was audited.** `evaluation/audit_retrieval_workload.py` recomputes, from the sketches alone, every quantity of
+Section 8 that the certificate and |D|/T rest on, by a different route from `keyscore.c` and the prefix trees: for each read
+i, numpy XOR of its 500 sketch values against every later read (both row pairings with reverse complements), shared prefix
+length from the bit length, then counts and sorts per key. Definitions, as used by both routes:
+
+- key = (read i < read j, strand); with reverse complements, strand '+' takes the max over masks of the (fwd, fwd) and (rc,
+  rc) pairings, '-' the max of (fwd, rc) and (rc, fwd), the same pairing rule as the C++ aggregation;
+- grade of a key in a mask = that max; D(d) = keys whose best grade is >= d; K(d) = (key, mask) pairs with grade >= d;
+  E(d) = row pairings with shared prefix >= d (pair sightings: what the C++ loop records at level d);
+  Etree(d) = E(d) plus each read's own (fwd, rc) row pair, which shares a group but gives no key; U(d) = sum of Etree(e), e >= d;
+- the six scores of Section 8 on the sorted grades; s_T = T-th largest score over all keys (stored as float32, compared
+  after the same cast); stop level = largest d with at least T keys in D(d) whose T-th score is >= the score of a key with
+  every grade d - 1 (the unseen-pair bound of Section 3.2); T = 5n and T = n.
+
+**Result.** All 54 sets: D, K, E, Etree and U agree exactly at every level 14-32; s_T and the stop level agree for every score
+and both budgets (54/54 "mismatches: 0"; logs not committed, rerun command in the script header).
+
+**What the audit does not cover.** It shares with batch 45 the sketch binary (`b41/lh_sa`, seed 1) and the definitions above,
+so it checks arithmetic and aggregation, not whether the definitions are the right ones or whether the sketches are right.
+Truth keys, recall shares, mask concentration and the group composition classes were not recomputed.
+
+**One correction to how Section 8 reads.** U counts unordered row pairs. The C++ loop (`bottom_up_pair_aggregation`,
+lexic_hash.cpp L820-858) runs both indices over every member of a group, so at level d it executes sum over groups of |g|^2 =
+2 Etree(d) + sum |g| inner iterations, of which E(d) record a sighting (the rest are the reversed order, the diagonal and
+read-own-rc pairs). So the current loop's iteration count is about twice U; the U/T figures in Section 8 count sightings and
+self pairs, not loop iterations. No conclusion changes; any comparison of operation counts should say which is counted.
+
 ## Coverage
 
 Fagin et al., the LexicHash paper and supplement, minimap and minimap2 were read as text. Xiao et al., Theobald et al., Gionis
