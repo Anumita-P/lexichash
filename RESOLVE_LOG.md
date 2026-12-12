@@ -931,3 +931,19 @@ Why: P. falciparum could only be simulated at depth 1 and the bacteria at depth 
   pairs). So the P. falciparum gap is the genome, not the depth. Still confounded: genome composition with genome size (about
   1,900 reads per P. falciparum set against 370).
 - Checks: the summary from the repo folders is identical to the one from the raw Aqua archive.
+
+## Batch 44 - the original paper's MinHash comparison checked (branch `seed-paper-experiments`, 12 Dec 2026)
+
+Why: manuscript flag "compare with the original paper's own MinHash comparison before discussing it". The paper (Greenberg et al.
+2023, btad652) was read in full (PubMed Central PMC10628434): Section 3.1 reports +20.9 % AUPRC and +14.7 % AUROC for LexicHash
+over MinHash k=12 at 100 hash functions on 40 NCTC sets, NCTC2218 AUPRC 0.85 vs 0.73 and AUROC 0.98 vs 0.94 (k=10), runs with
+reverse complements added.
+
+- Existing 41-set numbers (authors' code, no reverse complements, all pairs, 100 hashes): LexicHash 0.704, MinHash k=12 0.733;
+  per-set ratio -3.0 % (mean of ratios), -3.9 % (ratio of means), LexicHash ahead on 16/41; AUROC +1.3 %, ahead on 41/41.
+- New `evaluation/results/batch44/`: the authors' code on NCTC2218 with and without reverse complements, scored with the authors'
+  own `metric_utils.py` (README, run.sh, eval.py, output, raw alignment files). Reverse complements on: LexicHash 0.499, MinHash
+  0.446 (AUROC 0.984, 0.934); off: 0.720, 0.770 (0.943, 0.938). The paper's direction appears only with reverse complements on;
+  its AUPRC values are not reproduced in either setting. Cause not found (no fixed seed in the original code; truth file from the
+  Spectral Jaccard Similarity repository, the paper's own may differ).
+- `manuscript/main.tex` Section 3.2, strand paragraph: flag replaced by three sentences with these numbers.
