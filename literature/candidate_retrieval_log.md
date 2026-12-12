@@ -441,7 +441,7 @@ visits, nested groups):
 | P. falciparum (1) | max y | pass | 26 | 1.07 | 1.4 | 1.4 | 5.6 | 0.24 | 0.73 | 0.26 |
 | P. falciparum (1) | mean of top 100 | fail | - (14) | 94.3 | 120 | 120 | 279 | 0.22 | 0.57 | 0.14 |
 
-Reverse-complement pairing repeats (1 - K/E) were 0.24 on HiFi at level 32 and at most 0.03 elsewhere; self pairs of a read
+Reverse-complement pairing repeats (1 - K/E) were 0.24 on HiFi at level 32 and at most 0.035 elsewhere; self pairs of a read
 with its own reverse complement were 6% of the P. falciparum tree volume at level 26 and under 1% elsewhere.
 
 **1. Does exact retrieval stay in the O(n m k + m |D|) regime?** For CLR, HiFi and Nanopore, yes in distinct pairs: |D| at the
