@@ -519,6 +519,8 @@ self pairs, not loop iterations. No conclusion changes; any comparison of operat
 
 ## 10. What the large P. falciparum groups are, and where selected positions fall (added 12 Dec, batch 46; measurement only)
 
+*[Corrected and extended by batch 46 README, Addendum 1: offset coherence (not match count) is the new information, and adds modestly beyond match count; composition is an association, not a demonstrated cause; the geometric bound is withdrawn; the alignment criterion is dataset-calibrated with sampled 95% intervals.]*
+
 Full report: `evaluation/results/batch46/README.md`; every cell in `batch46_pf_groups.ipynb`.
 
 **Measured.**

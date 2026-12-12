@@ -1039,3 +1039,19 @@ Main numbers:
   0 with a supported alignment otherwise;
 - for true pairs, 92.3% of matching masks lie inside both reads' overlap;
 - 67-86% of unsupported keys match in only one mask.
+
+## Batch 46, Addendum 1 (branch `seed-paper-experiments`, 12 Dec 2026)
+
+`evaluation/results/batch46/README.md`: original text kept; 8 pointers and a dated Addendum 1 (D1-D6) added.
+- D1: offset coherence made the central finding, always shown with the share of keys that have >= 2 matching masks.
+- D2: composition stated as an association; the null simulation not run.
+- D3: the geometric bound withdrawn. Paper (main text) on truth and downsampling cited; Supplementary B not read (rate limit).
+  Truth-file checks added: 6,220 self lines; 8,424 recorded pairs with short alignments (median 2.0 kb); strong chains imply
+  29 Mb.
+- D4: dataset-calibrated supported-chain criterion, with Wilson intervals.
+- D5: denominators, padded cells and repeat wording clarified.
+- D6: positional audit: coherence stratified by match count and longest prefix, with a chance baseline;
+  cross-validated logistic AUPRC 0.962 -> 0.969 overall, 0.754 -> 0.803 at 2-9 matching masks.
+
+New files: `batch46_addendum1.ipynb`, `coherence_stratified.csv`; `unfiltered_alignment_check.csv` updated with intervals.
+`literature/candidate_retrieval_log.md` Section 10: pointer to the addendum.
