@@ -1004,3 +1004,17 @@ a new dated section, Addendum 1 (A1-A12). It covers:
 - questions reprioritised;
 - Winnowmap2 read (MCAS);
 - a revised summary.
+
+## Winnowmap/minimap2 log, Addendum 2 (branch `seed-paper-experiments`, 12 Dec 2026)
+
+`literature/winnowmap_minimap2_log.md`: 7 pointers added (A4, A5, A8, A11 x3, A12) and a new dated section, Addendum 2 (B1-B7):
+- B1: MCAS scoped to allelic bias in read-to-reference mapping; the candidate wording narrowed to initial all-vs-all pair
+  generation.
+- B2: identical copies qualified to substrings entirely inside indistinguishable copies.
+- B3: colinearity vs overlap validation.
+- B4: Winnowmap occurrence defaults pinned by tag. v1.0 has no cap; v1.01 caps map-ont at 1e-5; 5000 from commit e4e65c0
+  (v1.1 on, incl. the evaluated v2.03 and master 72403b3). Winnowmap2's "Winnowmap v1.01" comparator is therefore not the
+  unmasked v1.0 for ONT.
+- B5: objective / search / reported result kept apart.
+- B6: exact MCAS complexity vs the unbounded practical heuristic.
+- B7: Winnowmap2's evidence boundary.

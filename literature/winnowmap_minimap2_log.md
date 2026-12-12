@@ -308,12 +308,12 @@ The text above is left as written; each statement below corrects or qualifies th
   - The short-read path re-collects seeds with `max_occ`.
 - It is not a bound on the full overlap pipeline's work.
 
-**A4. Chaining: objective vs search.**
+**A4. Chaining: objective vs search.** *[Three categories kept apart: Addendum 2, B5.]*
 - Eq. 1-2 of the paper define a scoring objective.
 - The current code is a more elaborate approximate search for high-scoring chains under a revised score (`comput_sc`: k-based gap cost, a band, a skip term). Its parts are the predecessor window, the skip rule, the extra best-in-range candidate, the band and the RMQ alternative.
 - It is not the paper's DP with one early-stop constant swapped for another.
 
-**A5. Winnowmap v2 occurrence filter, worded by evidence.**
+**A5. Winnowmap v2 occurrence filter, worded by evidence.** *[Version history: Addendum 2, B4.]*
 - **Statement.** The v2 implementation has an occurrence-filtering stage that can remove highly frequent minimizers from anchor generation. For seeds it removes, the conservation argument does not guarantee an anchor.
 - **Checked in the current code, not run** [code]:
   - `mid_occ` = 5000 is set in `mm_mapopt_init` (`options.c` L19). No preset overrides it. Only a user `-f` fraction (`main.c` L276) or `--min-occ-floor` changes it.
@@ -343,7 +343,7 @@ The text above is left as written; each statement below corrects or qualifies th
 - **Multi-part index.** `-I` 4G; "mapping quality is incorrect given a multi-part index", consistent with the per-part threshold.
 - **Overlap in repeat-rich genomes.** The supplement does not evaluate it, so unresolved question 5 is closed for this source.
 
-**A8. What chaining can and cannot tell apart (extends §4.4).**
+**A8. What chaining can and cannot tell apart (extends §4.4).** *[Colinearity vs overlap validation: Addendum 2, B3.]*
 
 | Pair type | Expected positional pattern | Can chaining distinguish it? |
 |---|---|---|
@@ -371,11 +371,11 @@ Then old 1 (match-length meaning under another sampling rule) and old 4 (group s
 - **MCAS (Methods).**
   - Alignment confidence: the best end-to-end alignment of a substring is confident if the second-best alignment sharing no matched positions scores below τ·opt.
   - MCAS(i) is the shortest read substring starting at i with a confident alignment.
-  - Exact computation is O(|Q||R|) time and O(|R|) space (Note S1, not read).
+  - Exact computation is O(|Q||R|) time and O(|R|) space (Note S1, not read). *[Exact vs heuristic cost: Addendum 2, B6.]*
   - Heuristics: start positions every 1000 bp (HiFi) or 2000 bp (ONT); the substring grows exponentially; maximum length 8 kb (HiFi) or 16 kb (ONT); confidence approximated by minimap2's mapQ with cutoff 5.
   - The anchors of all MCAS chains are pooled and re-chained. If no MCAS is found, it falls back to minimap2.
-  - Two 100%-identical repeat copies give no MCAS.
-- **What it is** [derived]: a resolution step after candidates exist. It chooses among copies of a repeat in one reference to reduce allelic bias. It does not reduce candidate generation, and it needs alignment to a reference.
+  - Two 100%-identical repeat copies give no MCAS. *[Qualified: Addendum 2, B2.]*
+- *[Rescoped: Addendum 2, B1.]* **What it is** [derived]: a resolution step after candidates exist. It chooses among copies of a repeat in one reference to reduce allelic bias. It does not reduce candidate generation, and it needs alignment to a reference.
 - **Evaluation.** SV calling on simulated T2T chr8 and chrX, GIAB HG002, and HG004/HG007. Repeating the 2020 benchmark, incorrectly mapped reads were 0.03% (Winnowmap2) vs 0.15% (minimap2 v2.18) on T2T chrX, and 2.0% vs 1.9% on GRCh38. No all-vs-all overlap evaluation.
 - **For LexicHash** [derived]:
   - All-vs-all has no single reference, so the best vs second-best idea does not carry over directly.
@@ -384,11 +384,68 @@ Then old 1 (match-length meaning under another sampling rule) and old 4 (group s
 **A12. What this pass establishes (revised summary).**
 1. Winnowmap is not a ready-made answer to the large-group problem. It changes seed-selection probabilities and keeps a conservation property for long exact shared substrings. Both papers evaluate read-to-reference mapping, not all-vs-all retrieval.
 2. minimap2's frequency filtering is closer to the group-size problem, at a cost in sensitivity. Its statistic is not the same as group size (A10).
-3. Chaining, MCAS and overhang tests are downstream discriminators. They cannot reduce the distinct pairs that exact retrieval must score.
+3. *[Reworded: Addendum 2, B1, B7.]* Chaining, MCAS and overhang tests are downstream discriminators. They cannot reduce the distinct pairs that exact retrieval must score.
 4. Neither line of work answers what the P. falciparum groups are; they offer mechanisms for investigating it. No LexicHash modification is proposed from this pass.
+
+## Addendum 2 (12 Dec 2026, after second review; version 3 of this log)
+
+**B1. What MCAS solves, scoped (replaces the "What it is" line of A11 and point 3 of A12).**
+- **The problem it solves.** Winnowmap2 addresses *allelic bias* in read-to-reference mapping [Jain 2022](https://doi.org/10.1038/s41592-022-01457-8) (Introduction; Results, overview). A read carrying a real variant can score better on a paralogous copy than on its true locus. MCAS assigns shorter substrings that are confidently alignable, so the variant-bearing part does not decide the whole read's placement. It relies on paralog-specific variants (PSVs) to tell copies apart.
+- **Corrected wording.** MCAS is not a replacement for initial seed-based candidate generation. Within its own pipeline it narrows each substring's search with minimizer seeding, clustering and chaining (Methods). It uses existing mapping machinery to find confidently alignable read substrings and to resolve ambiguous placements downstream. It therefore does not directly address LexicHash's all-vs-all pair-generation cost.
+- **What it is not.** It is not a general repeat-resolution method. That conclusion follows from its read-to-reference framework, not from any all-vs-all experiment.
+
+**B2. Identical copies, qualified (replaces the corresponding A11 line).**
+- **What the paper says** (Methods, MCAS): with 100%-identical duplicates, "a read sampled from either repeat copy will not contain an MCAS".
+- **The general form.** A substring entirely contained in two indistinguishable repeat copies cannot get a unique placement from sequence evidence alone.
+- **Reads that reach outside the copies.** A read that also covers unique flanking sequence or a PSV can still have MCASs from those parts; exploiting such evidence is the method's purpose.
+- **For LexicHash** [derived]: one pair can carry both ambiguous repeat-derived evidence and discriminative evidence. Classing a whole pair as resolvable or not would lose that structure.
+
+**B3. Colinearity is not overlap validation (extends A8).** A positional check answers two separate questions:
+1. Do a pair's matching observations have a coherent positional relationship?
+2. Does that relationship cover enough of both reads, with small enough overhangs, to support an overlap?
+
+Chaining answers only the first. The second needs a separate test, such as miniasm's overhang rule (Li 2016 Algorithm 5). A positional method could be sound and still useless for LexicHash if selected suffixes rarely land inside the shared region (A10, question 2).
+
+**B4. Implementation claims, pinned to versions** [code]. History was fetched (`git fetch --unshallow`) to check the tags; nothing was run. Winnowmap `src/options.c`:
+
+| Winnowmap tag / commit | Date | Default occurrence handling |
+|---|---|---|
+| v1.0 (eb7ab75) | 2020-02-07 | `mid_occ_frac` = 0, "no masking" → no cap in map-pb, map-ont, ava-pb; asm presets only floor at 100; sr sets 1000 |
+| v1.01 | 2020-05-28 | map-ont and asm presets set `mid_occ_frac` = 1e-5 (data-dependent cap); map-pb still none |
+| commit e4e65c0 "tuning parameters" | 2020-07-05 | introduces the 5000 ceiling |
+| v1.1, v1.11, v2.0, v2.03 (26a9ad1, 2021-05-08) | — | `mid_occ` = 5000 default |
+| master 72403b3 (version string "2.03") | 2025-12-16 | same; the A5 code locations refer to this commit |
+
+- **What the table shows.** The 5000 cutoff is an implementation fact of v1.1 and later. It is not in the 2020 paper's specification or the 2022 paper's text.
+- **The tested version had it.** Winnowmap2's evaluated version (v2.03, Methods) has it.
+- **A further discrepancy.** Winnowmap2 compares against "Winnowmap (v1.01)" (Methods). For ONT, v1.01 is not the unmasked v1.0 of the 2020 paper: its map-ont preset already caps at the top 1e-5 fraction.
+- **minimap2.** The current-code details are pinned to v2.31-r1302 (commit 9bbf994, 29 Nov 2026), and the supplement details to 2.9-r746 (15 Mar 2018). Predecessor windows, skip rules and defaults are properties of those versions, not of minimap2 in general.
+
+**B5. Objective, search procedure and reported result, kept apart for chaining throughout:**
+- **Objective:** Eq. 1-2 (paper), or `comput_sc` (v2.31).
+- **Search procedure:**
+  - paper: h = 50 without improvement;
+  - 2.9: `--max-chain-skip` 50 (25 in ava), skipping seeds already on chains;
+  - v2.31: skip 25, iteration cap 5000, the extra best-in-range candidate, band, optional RMQ.
+- **Reported result:** "almost always" optimal with h = 50 (paper, empirical, no bound). No later source I read reports how close current chains are to the optimum.
+- **Consequence:** an approximate search does not inherit the exactness of the objective.
+
+**B6. MCAS cost: exact formulation vs practical method (tightens A11).**
+- O(|Q||R|) time and O(|R|) space is the cost of the *exact* MCAS computation (Methods; proof in Supplementary Note S1, not read). The paper calls this not scalable.
+- The practical method's heuristics (sparse start positions, exponential growth, the length cap, minimap2's seeding, chaining and mapQ) come with no stated complexity bound.
+- Its cost is reported only empirically: wall-clock time and memory "competitive" (Fig. 4, log scale, 24 threads).
+
+**B7. Evidence boundary of Winnowmap2 (tightens A12).**
+- **It shows:** confident local alignments reduce allelic bias in read mapping and downstream SV calling, including in repetitive regions of T2T chr8 and chrX.
+- **It motivates:** using local evidence rather than one global read placement.
+- **It does not show:** that local positional evidence separates true overlaps from repeat-sharing non-overlaps in an all-vs-all setting, or that it reduces read-pair enumeration.
+- **Revised A12 point 3:** chaining and overhang tests are downstream discriminators. MCAS demonstrates downstream disambiguation by local sequence evidence in read-to-reference mapping. None of them reduces the distinct pairs that exact retrieval must score.
+
+**Status.** The review's overall reading stands: neither weighted sampling nor MCAS is a direct solution to the large-group problem. The next evidence is the two A10 questions: what sequence structures produce the large P. falciparum groups, and where selected positions fall relative to known overlaps. No retrieval modification is proposed.
 
 ## Coverage
 
 - Winnowmap 2020 came through a fetch tool's account of its full text. Its formulas were images, so the exact definitions were taken from the v1.0 code; check the §5 numbers, and which tool each belongs to, against the paper.
 - The minimap2 supplement could not be fetched (the fetch service's rate limit), and Winnowmap2 was not read.
 - *Addendum 1:* the supplement (sent by the user) and Winnowmap2 (author manuscript in PubMed Central) have since been read in full. Winnowmap2's supplementary material was not.
+- *Addendum 2:* Winnowmap version history checked across tags (v1.0 to master); no code was run.
