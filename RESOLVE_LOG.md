@@ -1126,3 +1126,14 @@ Section 13: one measured line added. No retrieval or threshold change.
 seeds 5-20 line.
 - Figure added to batch 48: `fig_coherence_gain_by_seed.png` with its script and data (per-seed gains with intervals, and the
   share of the gap closed). Files list appended at the end of Addendum 4.
+
+## Manuscript: real P. falciparum candidate groups and positional coherence (branch `seed-paper-experiments`, 13 Dec 2026)
+
+`manuscript/main.tex` (new content only; no existing sentence reworded):
+- Methods: new paragraphs "Candidate groups on real \Pf\ reads" before `\section{Results}` (data, selection, truth without self
+  lines, groups, sightings, matching masks, one-offset rule, over-represented rule, Markov null, 3D7 mapping, coherence models).
+- Results: new subsection `sec:pf` before `\section{Related work}`: what fills the large groups (batches 46-47, 47 Add. 2, 49),
+  positional coherence with a table and Figure `fig:coherence` (batch 48 Add. 1-4), the truth file's self lines and strands
+  (batch 50). Two `\flag`s: adapter identity; whether the published Pf figures used the authors' evaluator.
+- Limitations: new item "Real \Pf\ candidate groups"; a `\flag` appended to the end of the "Reverse complements" item.
+- New `manuscript/figures/fig_coherence_gain_by_seed.png` (copy of the batch 48 figure); `main.pdf` rebuilt (19 pages).

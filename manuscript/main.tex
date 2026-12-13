@@ -115,6 +115,18 @@ Truncated suffix array (\code{sa}) & $O(L\log L)$ & $O(\log^2 L)$ & $O(K\log L)$
 
 \paragraph{Edit-tolerant match.} Sketches hold the real bases, so a match length can be recomputed afterwards. The tolerant length is the shared prefix plus the longest continuation of both sequences after one substitution, insertion or deletion, counted only if that continuation is at least 0, 4 or 8 bases long. It was tested on four simulated sets (total error 5 and 15\%; 20\% and 100\% substitutions) with mask seeds 1 and 2. Candidate pairs remain those of the exact C++ run.
 
+\paragraph{Candidate groups on real \Pf\ reads.} We used the authors' \Pf\ set: 2,000 PacBio RS II reads of strain 3D7 (SRA run SRR3194822). Their supplement \citep[Section B]{greenberg2023lexichash} selected these as reads with at least 40 overlaps from minimap2 2.17 (MAPQ 60), and the truth file comes from the same overlaps. At an overlap fraction of at least 0.2 the truth file gives 3,568 (read pair, strand) keys, after we drop its 6,220 lines that pair a read with itself (Section~\ref{sec:pf}).
+
+Seed-1 masks are used here (500 masks, 14 to 32 bases). A \emph{group} is the set of rows (reads and their reverse complements) whose sketch shares its first 14 bases in one mask. A group is \emph{large} if it has at least 10 rows. A \emph{sighting} is a pair of rows from two different reads in one group.
+
+The selected start of every (row, mask) was recomputed with the reference selection code and checked against the stored sketches (2,000,000 of 2,000,000 equal). A key's \emph{matching masks} are those where its two values share at least 14 bases. Its matches are \emph{on one offset} when at least 80\% of them lie within 500\,bp of the median offset between the two selected starts; this is defined only for keys with at least two matching masks.
+
+A group's 14-mer is \emph{over-represented} when its count over all rows is at least 10 times the expectation under an order-3 Markov model fitted on the reads; below 3 times we call it expected by composition, and in between unexplained. A null set replaces each read by an order-3 Markov sequence of the same length with the set's 4-mer counts (three replicates).
+
+For the tail, reads were mapped to the 3D7 reference (GCA\_000002765.3) with minimap2 2.31 (\code{map-pb}, secondary alignments kept). The members of 189 groups were placed on it: the 14 groups with at least 100 rows, the 75 over-represented groups and 100 sampled others.
+
+The value of offset coherence is measured with 5-fold cross-validated logistic models on keys with at least two matching masks, separating truth keys from unsupported keys (no overlap of any size in the truth file). The base model uses log matching masks, the longest shared prefix and the log lengths of both reads; the second model adds the share of matches on one offset. Intervals for the gain in AUPRC come from 500 bootstrap resamples of reads over the fixed out-of-fold predictions. The masks were then redrawn with 20 seeds, with nothing else changed.
+
 \section{Results}
 
 Using the mean of the 100 longest match lengths lifts mean AUPRC from 0.776 to 0.914 on 41 NCTC data sets, and a classifier on the same lengths adds about 0.009 more.
@@ -351,6 +363,59 @@ Count of masks with $y \ge 14$ & $+0.004$ & $+0.002$ & $+0.155$ & $+0.039$ & $+0
 
 Without a minimum continuation the default score gains $+0.054$ and $+0.100$ at 15\%, so the run threshold costs part of the gain. Our threshold of $+0.005$ at 15\% error is met. Candidate pairs still come from exact matches, so the all-pairs gains are an upper bound for a pipeline that also finds candidates by tolerant match; we have not built one. On all 41 NCTC sets, with a minimum continuation of 8, the gain over all pairs is $+0.009$ for both decays and $+0.025$ for the count of $y \ge 14$ (positive on 41 of 41 sets for each), and $+0.001$ to $+0.011$ in the $\alpha=5$ pool (positive on 41 of 41 sets for the top-100 decay and the count, 39 of 41 for the all-masks decay).
 
+\subsection{Large candidate groups and positional coherence (real \Pf\ reads, one data set)}
+\label{sec:pf}
+
+This section measures candidate generation, not scoring: retrieval and thresholds are unchanged.
+
+\paragraph{What fills the large groups.} With seed-1 masks, 3,126 large groups hold 660,944 sightings. Most come from common strings, not overlaps. By the 14-mer's count against an order-3 Markov expectation, 69.1\% of sightings are in groups expected by composition, 16.6\% unexplained and 10.3\% over-represented. A further 2.5\% are in low-complexity strings, and 1.4\% in groups of recorded overlaps.
+
+The Markov null reproduces most of the workload: 589,000 to 603,000 sightings in its three replicates, against 661,000. Also, 79.4\% of the real sightings are in groups (same mask and 14-mer) that a null also forms. The other 136,199 sightings (20.6\%) break down as follows:
+\begin{itemize}
+  \item 41.3\% in 30 groups at forward/reverse read-through junctions;
+  \item 35.4\% in groups expected by composition;
+  \item 13.7\% in unexplained groups;
+  \item 7.7\% in over-represented groups elsewhere.
+\end{itemize}
+
+On the 3D7 reference, 12 of the 14 groups with at least 100 rows draw their members from 89 to 159 loci, with no identity beyond the shared bases; the other 2 sit at read-through junctions. Only 3 of the 189 placed groups look like multi-copy repeats.
+
+At a junction, a read holds two opposite-strand copies of one locus (overlapping by more than 500\,bp on the reference), joined by a string absent from 3D7. 1,069 of the 2,000 reads hold such a pair.\flag{check the junction strings against the published PacBio SMRTbell adapter sequence before calling them adapter read-through}
+
+Across 20 mask seeds, large groups hold a median of 1.10 million sightings (0.66 to 1.57 million), and 11 to 37 groups have at least 100 rows.
+
+\paragraph{Positional coherence.} With seed-1 masks, 97.4\% of truth keys have at least two matching masks. Over 20 seeds, 0.721 to 0.749 of such truth keys have their matches on one offset, against 0.061 to 0.135 of unsupported keys.
+
+Adding coherence to the base model raises AUPRC with every one of the 20 seeds (Figure~\ref{fig:coherence}). Every 95\% interval excludes zero; the lowest lower bounds are $+0.002$ and $+0.022$.
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Keys & Base AUPRC & Median gain (range) & Median share of gap closed \\
+\midrule
+At least 2 matching masks & 0.90 to 0.96 & $+0.011$ ($+0.004$ to $+0.017$) & 19\% \\
+2--9 matching masks & 0.41 to 0.75 & $+0.072$ ($+0.033$ to $+0.113$) & 21\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The larger absolute gain at 2--9 masks reflects more headroom: relative to what is left ($1 -{}$base AUPRC), coherence closes a similar share in both groups. The size of the gain varies about 3.5-fold with the mask draw.
+
+This is a scoring result on one data set. The 20 seeds are algorithmic replicates, and coherence was not used to retrieve candidates.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_coherence_gain_by_seed.png}
+\caption{Gain in AUPRC from adding offset coherence to a logistic model on log matching masks, longest shared prefix and log read lengths, for 20 independent mask seeds on the same 2,000 \Pf\ reads. \textbf{a}, Keys with at least 2 matching masks. \textbf{b}, Keys with 2--9 matching masks. Bars show 95\% intervals from 500 bootstrap resamples of reads over fixed cross-validated predictions. \textbf{c}, Share of the remaining gap ($1 -{}$base AUPRC) closed by coherence (point estimates; dashed lines are medians). Truth: overlap fraction at least 0.2, without self lines.}
+\label{fig:coherence}
+\end{figure}
+
+\paragraph{Self lines and strands in the truth file.} The truth file pairs 1,342 reads with themselves in 6,220 lines; at an overlap fraction of at least 0.2 these make 1,039 keys. For reads with an inverted duplicate, the self alignment is about twice the duplicated span (Spearman 0.886). Our evaluation drops these lines.
+
+The authors' evaluation code (\code{get\_gt\_df}, \code{get\_overlaps}) keeps them as positives, while neither their LexicHash nor their MinHash code reports a read paired with itself. Under that code 22.6\% of the positives cannot be found, and recall cannot exceed 0.774 for any method.\flag{check whether the published \Pf\ figures and the minimap2 baseline were scored with this code path}
+
+The duplicated reads also blur strand: all 393 pairs that are true on both strands involve one, against 54.3\% of pairs true on one strand.
+
 \section{Related work}
 
 \flag{Draft. Only the papers cited in this section were read in full (reading notes doc); BLEND, FEDRANN and DeepMinimizer were seen as records only and are left out of the text until read.}
@@ -368,12 +433,13 @@ The gains hold for one read type and one kind of ground truth, and several parts
   \item \textbf{Learned scorer.} Trained and tested on NCTC data only. Its transfer to other read types and pool sizes is untested.
   \item \textbf{Truth.} Overlap fraction of at least 0.2 from the Spectral Jaccard Similarity ground truth (no strand column) and from simulation; on NCTC the method rankings were rechecked at 0.1 and 0.3, but the scoring and real-read results were not. Real-read truth from mapping is used only for the HiFi and Nanopore sets.
   \item \textbf{Scales.} Scales up to 32 are made by capping a scale-32 sketch; scale 64 was tested on 8 data sets with 2 seeds. The $\alpha=5$ pool of every configuration comes from the scale-32 prefix tree.
-  \item \textbf{Reverse complements.} The evidence is 12 simulated data sets (depth 3, lower absolute AUPRC) and one real data set (\Pf); three simulated \Pf\ sets at depth 1 agree with them (12 bacterial sets at depth 1 give the same gains as at depth 3), and the real HiFi and Nanopore sets point the same way.
+  \item \textbf{Reverse complements.} The evidence is 12 simulated data sets (depth 3, lower absolute AUPRC) and one real data set (\Pf); three simulated \Pf\ sets at depth 1 agree with them (12 bacterial sets at depth 1 give the same gains as at depth 3), and the real HiFi and Nanopore sets point the same way.\flag{real \Pf\ strand labels are affected by reads holding inverted duplicates (Section~\ref{sec:pf})}
   \item \textbf{Speed.} No claim: the C++ code uses 8\% to 15\% less CPU time on one CPU and no less wall time at 40 processes. It supports match lengths up to 32 only.
   \item \textbf{Pair cap.} For non-whole values of $\alpha$ times the number of reads, the original code returns all pairs; whole values ($\alpha$ = 1, 5, 10) are unaffected.
   \item \textbf{Scorer choice.} The exponential decay over all masks was picked after seeing the HiFi and Nanopore results, with three sets per type. The six held-out sets confirm it over the default, but they are three windows per type from one organism, and on held-out Nanopore the mean of the top 100 is slightly better (0.945 against 0.939).
   \item \textbf{Pools on real reads.} At depth 10 the $\alpha=5$ pool holds 65.3\% (HiFi) and 58.5\% (Nanopore) of the true pairs. $\alpha=10$ raises this to 95\% to 100\%, so on real reads at this depth the pool needs $\alpha$ of at least 10.
   \item \textbf{Error experiments.} Simulated errors are independent per base, on a random genome without repeats. E2 and the NCTC part of the homopolymer test use one mask seed, the 400\,bp variant of E1 is post hoc, and the simulated sets share read positions across homopolymer shares. The mechanism analysis uses the same error model as E1 and is not checked on real reads.
+  \item \textbf{Real \Pf\ candidate groups.} The analysis uses one data set of 2,000 degree-selected reads, and the 20 mask seeds are algorithmic replicates, not biological ones. About half the reads hold inverted duplicates of one locus, so the strand labels and self lines reflect the library as well as the genome. Whether the degree selection favoured such reads needs the unpruned run, which we have not analysed. The coherence intervals do not include refitting or the choice of folds. Groups beyond the 189 placed ones were not mapped.
   \item \textbf{Tolerant match length.} Tested on four simulated sets, as a re-scoring of candidates found by exact matches.
 \end{itemize}
 
