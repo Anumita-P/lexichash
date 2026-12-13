@@ -1124,3 +1124,5 @@ Section 13: one measured line added. No retrieval or threshold change.
 (computed from the existing `summary_seed*.json`). Why: "all keys" was imprecise and the 2-9 vs all comparison ignored headroom.
 `literature/candidate_retrieval_log.md` Section 13: full-run download marked "Deferred, not done"; scope sentence added to the
 seeds 5-20 line.
+- Figure added to batch 48: `fig_coherence_gain_by_seed.png` with its script and data (per-seed gains with intervals, and the
+  share of the gap closed). Files list appended at the end of Addendum 4.

@@ -172,3 +172,8 @@ This clarifies Addendum 3, marked *["All keys" clarified in Addendum 4]*. The nu
 - **The base model** is a logistic model on log matching masks, longest shared prefix, and the log lengths of both reads. The coherence model adds offset coherence. Both use 5-fold cross-validation with one fixed split (random_state 0).
 - **The intervals** resample reads over fixed out-of-fold predictions. They cover evaluation sampling, not refitting or the choice of split.
 - **Gain relative to headroom.** The base AUPRC is about 0.90-0.96 for ≥ 2 masks and 0.41-0.75 for 2-9 masks. Coherence closes a similar share of the remaining gap, 1 − base AUPRC, in both groups. The median share is 0.193 for ≥ 2 masks (range 0.069-0.273) and 0.209 for 2-9 masks (range 0.098-0.304). The larger absolute gain at 2-9 masks therefore mostly reflects more headroom there, not a different effect.
+
+**Figure** (`fig_coherence_gain_by_seed.png`, drawn by `fig_coherence_gain_by_seed.py`; data in `coherence_gain_by_seed.csv`):
+- (a) gain with 95% interval per seed, keys with ≥ 2 matching masks;
+- (b) the same for 2-9 matching masks;
+- (c) share of the remaining AUPRC gap closed, both groups (point estimates; no intervals were computed for this share).
