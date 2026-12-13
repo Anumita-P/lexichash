@@ -1116,3 +1116,11 @@ No retrieval change; no threshold change; no new download.
 `evaluation/results/batch48/README.md` Addendum 3: 95% read-cluster bootstrap intervals for the coherence AUPRC gain, seeds 5-20
 (new file `coherence_gain_ci_5to20.csv`). All lower bounds above zero over 20 seeds. `literature/candidate_retrieval_log.md`
 Section 13: one measured line added. No retrieval or threshold change.
+
+## Batch 48, Addendum 4 (branch `seed-paper-experiments`, 13 Dec 2026)
+
+`evaluation/results/batch48/README.md`: Addendum 4 added, with a pointer above the Addendum 3 table. It defines "all keys" as keys with
+≥ 2 matching masks, states the base model and what the intervals cover, and adds the share of the remaining AUPRC gap closed
+(computed from the existing `summary_seed*.json`). Why: "all keys" was imprecise and the 2-9 vs all comparison ignored headroom.
+`literature/candidate_retrieval_log.md` Section 13: full-run download marked "Deferred, not done"; scope sentence added to the
+seeds 5-20 line.

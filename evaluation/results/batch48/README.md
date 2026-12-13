@@ -134,6 +134,8 @@ Across the 20 seeds:
 
 Same method as Addendum 1 (E1): 95% read-cluster bootstrap, 500 resamples, cross-validated logistic AUPRC with vs without offset coherence. Same reads, truth (3,568 keys, self lines excluded), code and thresholds.
 
+*["All keys" clarified in Addendum 4.]*
+
 | seed | gain, all keys [95% CI] | gain, 2-9 matching masks [95% CI] |
 |---|---|---|
 | 5 | +0.0123 [0.0096, 0.0154] | +0.0872 [0.0668, 0.1066] |
@@ -161,3 +163,12 @@ Same method as Addendum 1 (E1): 95% read-cluster bootstrap, 500 resamples, cross
 The size of the gain depends on the mask draw, by a factor of about 3.5 at 2-9 matching masks. Its sign does not.
 
 File: `coherence_gain_ci_5to20.csv` (seeds 1-4 stay in `coherence_gain_ci.csv`).
+
+## Addendum 4 (13 Dec 2026): what the gain is measured on
+
+This clarifies Addendum 3, marked *["All keys" clarified in Addendum 4]*. The numbers are unchanged.
+
+- **"All keys"** means keys with ≥ 2 matching masks that are either truth or unsupported. Offset coherence is undefined at 1 matching mask. Recorded overlaps below θ = 0.2 are left out.
+- **The base model** is a logistic model on log matching masks, longest shared prefix, and the log lengths of both reads. The coherence model adds offset coherence. Both use 5-fold cross-validation with one fixed split (random_state 0).
+- **The intervals** resample reads over fixed out-of-fold predictions. They cover evaluation sampling, not refitting or the choice of split.
+- **Gain relative to headroom.** The base AUPRC is about 0.90-0.96 for ≥ 2 masks and 0.41-0.75 for 2-9 masks. Coherence closes a similar share of the remaining gap, 1 − base AUPRC, in both groups. The median share is 0.193 for ≥ 2 masks (range 0.069-0.273) and 0.209 for 2-9 masks (range 0.098-0.304). The larger absolute gain at 2-9 masks therefore mostly reflects more headroom there, not a different effect.
