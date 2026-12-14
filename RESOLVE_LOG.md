@@ -1137,3 +1137,10 @@ seeds 5-20 line.
   (batch 50). Two `\flag`s: adapter identity; whether the published Pf figures used the authors' evaluator.
 - Limitations: new item "Real \Pf\ candidate groups"; a `\flag` appended to the end of the "Reverse complements" item.
 - New `manuscript/figures/fig_coherence_gain_by_seed.png` (copy of the batch 48 figure); `main.pdf` rebuilt (19 pages).
+
+## Reading log: union–find with offsets and parity, string graphs, best-overlap graphs (branch `seed-paper-experiments`, 15 Dec 2026)
+
+New `literature/union_find_overlap_log.md`: per-paper extraction (formulation, assumptions, complexity, contradictory/noisy
+constraints, what transfers, what needs adaptation) for Tarjan 1975, Lesbre et al. 2025 (labeled union–find), Kececioglu &
+Myers 1995, Myers 2005, Miller et al. 2008 and Koren et al. 2017, plus a section on the user's four questions that separates
+established results from our extrapolations. No code, experiment or design. DOIs checked against Crossref (none retracted).
