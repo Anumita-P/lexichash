@@ -7,6 +7,7 @@
 //   pos.bin   int32  [rows x masks]  start of the selected suffix in that row's own string (rc rows: in the rc string)
 //   ntie.bin  int32  [rows x masks]  candidates left when extend_candidates stopped (> 1: equal suffixes, first kept)
 //   val.bin   uint64 [rows x masks]  the value recomputed from that position, to compare with sketches.txt
+//   len.bin   int32  [reads]         read length after read_fasta's cleaning (added 15 Dec 2026)
 // With --check_ref N it also runs the reference get_candidate_locs on the first N reads and counts disagreements.
 //
 //   g++ -O3 -march=native -fopenmp -std=c++17 -o sketch_positions sketch_positions.cpp -I <sketch-speed>/mycode
@@ -84,6 +85,10 @@ int main(int argc, char **argv)
     dump("pos.bin", pos.data(), pos.size() * 4);
     dump("ntie.bin", ntie.data(), ntie.size() * 4);
     dump("val.bin", val.data(), val.size() * 8);
+    vector<int32_t> lens(n);
+    for (int i = 0; i < n; ++i)
+        lens[i] = (int32_t)seqs[i].size();
+    dump("len.bin", lens.data(), lens.size() * 4);
     printf("rows %d masks %d reads %d\n", rows, m, n);
     if (check_ref)
         printf("reference first phase checked on %lld (row, mask) cells: %lld disagreements\n", ref_checked, ref_bad);

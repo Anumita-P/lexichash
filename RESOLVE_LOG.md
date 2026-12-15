@@ -1185,3 +1185,12 @@ Proposal only; nothing run.
   padding (P1–P3), within-pair ambiguity (A1–A4), truth with placement ambiguity, and across-chain drift (D1–D3); approvals needed.
 - `literature/coordinate_map_and_lsh_log.md`: new section "Review, 15 Dec 2026 (second)" at the end recording the decisions.
 - `literature/assumptions_log.md`: one confirmed fact (NCTC technology, truth format, strand mix) and two hypotheses added.
+
+## Validation approved; definitions fixed before running (branch `seed-paper-experiments`, 15 Dec 2026)
+
+- `evaluation/PLAN_offset_validation.md`: new "Addendum 1" at the end — the approval and its limits, clarifications A (cluster span
+  first-class) and B (median representative), masks not treated as replicates, cohort roles, run location, and eight
+  implementation details for step 1 (runs, pairing, populations, singletons, single-cluster edges, triangle closure, value-based
+  P3 cutoff, strata). Written before any step-1 run.
+- `evaluation/pf_groups/sketch_positions.cpp`: header comment line 10 and lines 88–91 added — also writes `len.bin` (read lengths
+  after `read_fasta`'s cleaning), needed for offsets on reads whose FASTA contains non-ACGT characters. No other change.

@@ -114,3 +114,56 @@ of the reference that occur ≥ 2 times; longest exact repeat), GC content. Tech
 
 Suggested split, if you approve only part: run P1–P3, A1, A2 and D1 on all 41 NCTC sets first (no references needed), then the
 reference-based items once the assemblies are in.
+
+---
+
+## Addendum 1 (15 Dec 2026): approval, clarifications and implementation details — fixed before any run
+
+**Approved** (review of 15 Dec 2026, on commit `275cbe6`): items 1–5 of Section 6, in the sequence below, for this validation
+only. **Not approved:** any change to candidate retrieval, MAXY or coherence scoring; threshold tuning on observed results;
+multi-cluster retrieval or graph algorithms; choosing a subset of data sets after seeing results. Any deviation forced by
+implementation is documented here **before** it is acted on.
+
+**Sequence.** (1) NCTC, no reference: P1–P3, A1–A2, D1 on all 41 sets. (2) NCTC references: provenance check per data set
+(exact accession, same strain/isolate, completeness, mapping coverage); a set whose assembly cannot be matched confidently is
+marked unavailable — no substitute assembly. Then mapping as in 4.4. (3) NCTC reference-based: A3–A4, D2–D3, uniquely placed and
+ambiguous reads apart. (4) Error-free simulations and the six *E. coli* sets. (5) Malaria, reusing batch 49 mappings, with
+attention to opposite strands and repeat-induced ambiguity. (6) Consolidated interpretation, per data set first.
+
+**Clarifications adopted.**
+- **A. Cluster chaining.** Clusters are single-linkage at gap *g*, so a cluster can span far more than *g*. Cluster **span** (max −
+  min offset, bp) is a first-class output next to every cluster count. A cluster is not read as one precise placement.
+- **B. Representative offset.** A single-cluster edge is represented by the **median** of its cluster's offsets (`numpy.median`:
+  the mean of the two middle values for an even count — the same convention as the existing coherence code, `np.nanmedian`).
+  Its span is recorded with it.
+- **Masks are not replicates.** Mask counts are descriptive. No interval or test treats masks as independent observations;
+  intervals, where given, are over data sets.
+- **Cohort roles.** NCTC primary (41 sets); *E. coli* HiFi/Nanopore supplementary, reported per data set, differences not
+  attributed to technology alone; malaria complementary stress test; simulated controls reported separately from real data.
+- **Where.** The cloud workspace (2 CPUs, 7 GB). Read sets: Spectral Jaccard Similarity repository, commit `b8305f3`
+  (`filtered_fasta/`, 41 sets, ~1,000 reads each).
+
+**Implementation details (step 1).**
+1. **Runs.** Per data set and seed 1–3: the C++ program of branch `sketch-speed` (byte-identical to the reference) with
+   `--n_hash 500 --alpha 5 --max_k 32 --min_k 14 --seed s --mask_file` (reverse complements on), giving `sketches.txt` and the pool
+   `pairwise_results.txt`. Picks from `evaluation/pf_groups/sketch_positions.cpp` with the same mask file; every recomputed value
+   must equal `sketches.txt` (else the run is reported as failed, not repaired). `sketch_positions.cpp` gains one output,
+   `len.bin` (read lengths after the program's own FASTA cleaning); nothing else in it changes.
+2. **Key and pairing.** As in the existing code: per (key, mask) the row pairing with the larger *y* (ties: forward row of the
+   lower read first). A read pair present in the pool with both strand labels is not a single edge: it is counted and excluded
+   from triangles.
+3. **Populations for A1–A2.** Primary: keys in the pipeline pool (the α·*n* pairs the program returns). Secondary: all keys with
+   ≥ 2 matching masks (*y* ≥ 14). Both reported.
+4. **Clusters with one mask** (singletons) are counted separately from clusters with ≥ 2 masks; A2 counts keys with ≥ 2
+   clusters of ≥ 2 masks.
+5. **Single-cluster edge (D1).** A pool key with ≥ 2 matching masks whose offsets **all** fall in one cluster at the given *g*.
+   Keys with one matching mask are excluded from triangles and counted.
+6. **Triangle closure.** Reads *x* < *y* < *z* (by index); labels lo→hi; compose (*x*→*y*) then (*y*→*z*) as
+   (*a*₁*a*₂, *a*₂*b*₁ + *b*₂) and compare with (*x*→*z*): parity agreement, and |*a*₂*b*₁ + *b*₂ − *b*₃| in bp where parity
+   agrees. All triangles are enumerated; if a data set/seed has more than 2 × 10⁶, a uniform sample of 2 × 10⁶ is drawn with
+   seed 1 (and reported).
+7. **P3 cutoff.** The pool's own tie-breaking order cannot be recomputed for real-base MAXY, so P3 is value-based: *c* = the
+   MAXY of the α·*n*-th key in descending MAXY; report keys with MAXY ≥ *c* whose real-base MAXY < *c*, the number of keys tied
+   at *c*, and how many actual pool keys have real-base MAXY < *c*.
+8. **Strata available at step 1:** read count, mean and N50 read length, GC. Error rate and repeat content come with references
+   (step 2) and are added then.
