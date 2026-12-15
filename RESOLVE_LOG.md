@@ -1146,3 +1146,13 @@ Myers 1995, Myers 2005, Miller et al. 2008 and Koren et al. 2017, plus a section
 established results from our extrapolations. No code, experiment or design. DOIs checked against Crossref (none retracted).
 - 15 Dec: `literature/union_find_overlap_log.md` Addendum 1, with a pointer at the direction-B line. Narrows "the global problem with
   contradictions is NP-hard" to what Kececioglu & Myers prove (ORIENT and BRANCHING), not LexicHash candidate retrieval.
+
+## Coordinate map derivation and second reading pass (branch `seed-paper-experiments`, 15 Dec 2026)
+
+- New `literature/coordinate_map_and_lsh_log.md`.
+  - Part 1: reverse-complement coordinate map traced through the original Python (LexicHash.py lines 101–108, 135–138, 163, 182, 192, 194–207, 341), the reference C++ (lexic_hash.cpp lines 156, 265, 475–493, 895–923) and our offset code (pf_groups_analysis.py lines 186–206, 353–380).
+  - Derivation, with a synthetic unit check of the algebra (no real data): the '−' offset d in our code equals the exact anti-diagonal invariant + 1 (harmless for coherence).
+  - Code-established hazards: padding rank, and repeat copies chosen differently on the two strands.
+  - Part 2: Broder 1997, Indyk & Motwani 1998 (journal version 2012), MMDS ch. 3, MHAP (2014 preprint), Westbrook & Tarjan 1989 (definition only) and the Galil & Italiano survey.
+- `literature/union_find_overlap_log.md`: Addendum 2 (MHAP version; dynamic-connectivity deferral reconsidered), with pointers at the two affected lines.
+- No analysis batch, retrieval change or parameter change.

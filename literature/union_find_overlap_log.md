@@ -163,7 +163,7 @@ Exact numbers should be checked against the papers before reuse.
    - Non-best overlaps to reads outside a contig, with error near the local profile, mark alternative branch points.
    - A branch stands if a spanning read or overlap supports it, or if no competing overlap of similar quality exists. Otherwise the region is split into at least three contigs and labelled an unresolved repeat.
 5. **Transfers.**
-   - **Established.** MHAP, Canu's MinHash overlapper, weights each k-mer by tf-idf (w = tf × idf, idf log-scaled, a = 0.9, idf_max = 3). A k-mer with weight w is hashed w times, so heavily weighted k-mers are chosen more often and repetitive k-mers rarely, without masking.
+   - *[Version clarified in Addendum 2.]* **Established.** MHAP, Canu's MinHash overlapper, weights each k-mer by tf-idf (w = tf × idf, idf log-scaled, a = 0.9, idf_max = 3). A k-mer with weight w is hashed w times, so heavily weighted k-mers are chosen more often and repetitive k-mers rarely, without masking.
    - **Ours.** This is a published precedent for direction A's "down-weight common strings", the problem we measured on the malaria reads.
    - MHAP itself, [Berlin et al. 2015](https://doi.org/10.1038/nbt.3238) (not read in full; Crossref lists an erratum), should be read before relying on its details.
 6. **Needs adaptation.** The approach depends on corrected reads and alignment-level error profiles. A sketch-level analogue would need an error model for offsets and match lengths.
@@ -205,7 +205,7 @@ Exact numbers should be checked against the papers before reuse.
 - Westbrook & Tarjan 1989, set union with backtracking (relevant to undoing merges).
 - [Berlin et al. 2015](https://doi.org/10.1038/nbt.3238), MHAP.
 - Schmitt et al. 2013, a hierarchical heuristic for the orientation problem robust to errors (arXiv:1307.0541).
-- Holm, de Lichtenberg & Thorup 2001, deferred by decision: deletions are not needed.
+- Holm, de Lichtenberg & Thorup 2001, deferred by decision: deletions are not needed. *[Reconsidered in Addendum 2.]*
 
 ## Addendum 1 (15 Dec 2026): scope of the hardness result
 
@@ -213,3 +213,9 @@ This corrects the line under direction B marked *[Narrowed in Addendum 1]*, and 
 - Kececioglu & Myers prove NP-completeness for **ORIENT**: choosing a strand for every fragment so as to keep the maximum total weight of consistent, alignment-verified overlaps. BRANCHING (their layout problem) is NP-complete as well.
 - That does not show that LexicHash candidate retrieval, or any particular offset + parity union–find variant of it, is NP-hard. Our problem differs in its inputs (sketch-level evidence, uncertain offsets), its objective and its output (a candidate list, not a layout).
 - What carries over is weaker. If a design asks for a globally consistent strand assignment that maximises the kept evidence weight, that subproblem contains ORIENT. Greedy merging then has no worst-case guarantee unless the design avoids that formulation.
+
+## Addendum 2 (15 Dec 2026): MHAP version and the dynamic-connectivity deferral
+
+Both points come from the second reading pass, `literature/coordinate_map_and_lsh_log.md` (Sections 2.4 and 2.5).
+- **MHAP version.** The tf-idf weighting is in the MHAP version described by Koren et al. (2017). The original MHAP preprint (Berlin et al., bioRxiv 2014; Nature Biotechnology 2015) instead **excludes** k-mers above 0.001% of all k-mers before hashing, and describes no weighting.
+- **Holm, de Lichtenberg & Thorup.** Rollback union–find undoes merges only in last-in, first-out order. Undoing an arbitrary earlier union is a separate problem (O(log n) worst case). If an audit step must remove a wrong merge while keeping other redundant evidence, the general problem is edge deletion in a graph: fully dynamic connectivity. The deferral is reconsidered on that ground. It is still only a reading item.
