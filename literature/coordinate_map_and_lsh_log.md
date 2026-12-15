@@ -62,7 +62,7 @@ Consider a genuine matched block between reads lo and hi.
   - (i) Per matched base pair: exact, provided the block is genuine (the same genome copy in both reads) and contains no padding.
   - (ii) Per read pair: not exact. Insertions and deletions make the true base-to-base map a monotone staircase, so one affine label per pair is a summary.
   - (iii) Repeats: tie-breaking (1.1, item 3) can make the forward row and the reverse-complement row of one read pick **different copies** of an exact repeat of 32 bases or more. Masks of one key can then give different offsets with no sequencing error at all. This is a code-established source of multi-cluster offsets.
-  - (iv) Padding: a block running into padding (*p* + *y* > *L*_row) has no forward coordinate for its padded part. The code's *s* = *L* − *p* − *y* is then not a sequence position, and on a forward row the block runs past the read end. Such masks must be excluded or truncated to *p* + *y* ≤ *L*_row before any map is used.
+  - (iv) *[Narrowed: Addendum 1, 15 Dec 2026 — offsets do not depend on y.]* Padding: a block running into padding (*p* + *y* > *L*_row) has no forward coordinate for its padded part. The code's *s* = *L* − *p* − *y* is then not a sequence position, and on a forward row the block runs past the read end. Such masks must be excluded or truncated to *p* + *y* ≤ *L*_row before any map is used.
 
 ### 1.4 Synthetic unit check (algebra only; no real data)
 
@@ -76,7 +76,7 @@ Consider a genuine matched block between reads lo and hi.
 ### 1.5 Still to settle before any real-data check (for review)
 
 1. Whether to report offsets in the code's convention, with *d* corrected by −1 on '−' keys, or in midpoint coordinates.
-2. Whether padded blocks are dropped or truncated, and how often they occur. Counting them would need real data, so it is held.
+2. *[Narrowed: Addendum 1 — needed only where block extents or MAXY are used.]* Whether padded blocks are dropped or truncated, and how often they occur. Counting them would need real data, so it is held.
 3. How to treat masks whose two pairings tie (*y*₁ = *y*₂), which currently go to the first pairing.
 
 ---
@@ -243,10 +243,23 @@ The real-data check of offset uncertainty and three-read chains remains held for
 6. **Banding recall is per pair.** Independence within a pair does not justify one global recall estimate when pairs differ in match rate. The relevant quantity is pair-level recall averaged over pairs (Part 2.3).
 
 **Next literature/code pass: three questions.**
-- (a) Can padding produce false or artificially long candidate matches, and under exactly which masks? This is a code audit, with synthetic cases only.
-- (b) How does MHAP's median-position estimator behave under repeated sequence and several positional clusters? This is reading: MHAP methods and code documentation.
-- (c) Which dynamic graph structures support arbitrary edge deletion while keeping useful connectivity or consistency information, and what would their costs mean at LexicHash's scale? This is reading: Holm et al. 2001 and the structures it builds on.
+- *[Answered: `evaluation/padding_audit/PADDING_AUDIT.md`.]* (a) Can padding produce false or artificially long candidate matches, and under exactly which masks? This is a code audit, with synthetic cases only.
+- *[Answered: `mhap_median_and_dynamic_connectivity_log.md`, Part A.]* (b) How does MHAP's median-position estimator behave under repeated sequence and several positional clusters? This is reading: MHAP methods and code documentation.
+- *[Answered: same file, Part B.]* (c) Which dynamic graph structures support arbitrary edge deletion while keeping useful connectivity or consistency information, and what would their costs mean at LexicHash's scale? This is reading: Holm et al. 2001 and the structures it builds on.
 
 **Still held.**
 - The real-data offset-uncertainty and three-read-chain analysis. It is to be proposed separately for review before it runs.
 - No retrieval algorithm is to be built from these findings yet: they are constraints a valid algorithm must handle.
+
+## Addendum 1 (15 Dec 2026): padded blocks and the offset *d*
+
+Affects Part 1.3 (iv) and Part 1.5 item 2 (pointers added there). Source: `evaluation/padding_audit/PADDING_AUDIT.md`, D4.
+
+- **Correction (Derived).** The offset *d* does not depend on *y*. With *s* = *L* − *p* − *y* for a reverse-complement row:
+  on '−' keys *d* = *s*_lo + *s*_hi + *y* = *s*_fwd + *L*_rc − *p*_rc; on '+' keys with both rows reverse-complement
+  *d* = (*L*_lo − *p*_lo) − (*L*_hi − *p*_hi); on '+' keys with both rows forward *y* never enters. So a padded block cannot move
+  *d* or the coherence built on it. Part 1.3 (iv) said such masks "must be excluded or truncated before any map is used"; that
+  holds only for uses of a block's extent [*s*, *s* + *y* − 1] or of MAXY, not for *d*.
+- **Unchanged.** The '−' off-by-one of Part 1.3 (*d* = exact invariant + 1) and the anchor (the pick's first base is the last
+  base of the forward block) both stand: the anchor *L* − *p* − 1 does not involve *y* either.
+

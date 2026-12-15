@@ -1159,3 +1159,21 @@ established results from our extrapolations. No code, experiment or design. DOIs
 - 15 Dec: `literature/coordinate_map_and_lsh_log.md`, new section "Review, 15 Dec 2026", recording the six agreed findings, the
   three questions for the next pass (padding audit, MHAP median estimator under repeats, dynamic edge-deletion structures) and the
   items still held.
+
+## Padding audit; MHAP median and edge-deletion reading (branch `seed-paper-experiments`, 15 Dec 2026)
+
+Review questions (a)–(c). Code and synthetic reads only; no real data, analysis batch, retrieval or parameter change.
+- New `evaluation/padding_audit/padding_audit.py`: hand-built cases with the original Python; five random synthetic sets with the
+  reference C++ (via `evaluation/pf_groups/sketch_positions.cpp`, unchanged), plus a Python/C++ value cross-check including padded
+  picks. New `padding_audit_results.json` (its output) and `PADDING_AUDIT.md` (findings: padding never creates a candidate;
+  it can raise *y* up to 32 under every mask; our offsets do not depend on *y*).
+- New `literature/mhap_median_and_dynamic_connectivity_log.md`: MHAP second stage read in its source (commit `f21c20a`), with the
+  majority lemma for the median; Holm et al. 2001, Henzinger & King 1999, Chen & Böhlen 2025 (six-item extraction); scale
+  arithmetic for the 2,000-read set. DOIs checked (none retracted).
+- `literature/coordinate_map_and_lsh_log.md`:
+  - Part 1.3 (iv): pointer "*[Narrowed: Addendum 1, 15 Dec 2026 — offsets do not depend on y.]*" added at the start of the item.
+  - Part 1.5 item 2: pointer "*[Narrowed: Addendum 1 — needed only where block extents or MAXY are used.]*" added.
+  - Review section, questions (a), (b), (c): an "*[Answered: …]*" pointer added at the start of each.
+  - New "Addendum 1 (15 Dec 2026)" at the end: *d* is independent of *y*, so the exclusion rule of 1.3 (iv) applies only to
+    block extents and MAXY. Why: the padding audit's algebra (D4).
+- New `literature/assumptions_log.md`: confirmed facts and open hypotheses from this pass, kept apart.

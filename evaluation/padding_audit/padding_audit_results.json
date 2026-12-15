@@ -1,0 +1,475 @@
+{
+ "pad_base_and_rank_cyclic": {
+  "A": {
+   "pad": "C",
+   "rank": 3
+  },
+  "T": {
+   "pad": "G",
+   "rank": 1
+  },
+  "G": {
+   "pad": "T",
+   "rank": 3
+  },
+  "C": {
+   "pad": "A",
+   "rank": 1
+  }
+ },
+ "hand_built": {
+  "mask": "CGGCGCCAATTCCATCACATCTTTGTCTTGGG",
+  "real_bases_t": 20,
+  "A_value_bases": "CGGCGCCAATTCCATCACATAGGGTGAGGTTT",
+  "A_tail_is_padding": true,
+  "y(A, A2) both padded, 20 real bases shared": 32,
+  "y(A, Bx) B continues with the padding bases": 32,
+  "y(A, Bn) B continues with other bases": 20
+ },
+ "random_long": {
+  "reads": 300,
+  "rows": 600,
+  "masks": 64,
+  "read_len_range": [
+   2001,
+   7982
+  ],
+  "min_real_bases_at_pick": 15,
+  "share_of_picks_padded": 0.0046875,
+  "python_vs_cpp_value_checks": {
+   "cells": 220,
+   "of_which_padded": 28,
+   "disagreements": 0
+  },
+  "cells_y>=14": 96141,
+  "cells_where_y>=14_decided_by_padding": 0,
+  "cells_inflated": 158,
+  "cells_inflated_to_32": 17,
+  "inflated_cells_both_padded": 0,
+  "inflation_bases_hist": {
+   "1": 123,
+   "2": 23,
+   "3": 12
+  },
+  "distinct_padded_picks_with_full_real_match": {
+   "A (pad rank 3)": [
+    31,
+    0.12903225806451613
+   ],
+   "T (pad rank 1)": [
+    35,
+    0.2571428571428571
+   ],
+   "G (pad rank 3)": [
+    37,
+    0.24324324324324326
+   ],
+   "C (pad rank 1)": [
+    37,
+    0.32432432432432434
+   ]
+  },
+  "one_side_padded_full_real_match": {
+   "A (pad rank 3)": [
+    152,
+    0.05921052631578947
+   ],
+   "T (pad rank 1)": [
+    191,
+    0.2198952879581152
+   ],
+   "G (pad rank 3)": [
+    199,
+    0.271356783919598
+   ],
+   "C (pad rank 1)": [
+    193,
+    0.27461139896373055
+   ]
+  },
+  "keys": 2251,
+  "keys_only_with_padding": 0,
+  "keys_whose_score_rises": 2,
+  "rising_keys_true_overlap": 2,
+  "score_rise_hist": {
+   "1": 2
+  },
+  "top_4n_cutoff_score_hash_vs_real": [
+   32,
+   32
+  ],
+  "keys_above_cutoff_only_because_of_padding": 1,
+  "design": {
+   "gen_len": 200000,
+   "n": 300,
+   "lmin": 2000,
+   "lmax": 8000,
+   "seed": 21
+  }
+ },
+ "random_short": {
+  "reads": 300,
+  "rows": 600,
+  "masks": 64,
+  "read_len_range": [
+   60,
+   400
+  ],
+  "min_real_bases_at_pick": 15,
+  "share_of_picks_padded": 0.10268229166666666,
+  "python_vs_cpp_value_checks": {
+   "cells": 710,
+   "of_which_padded": 518,
+   "disagreements": 0
+  },
+  "cells_y>=14": 38710,
+  "cells_where_y>=14_decided_by_padding": 0,
+  "cells_inflated": 1457,
+  "cells_inflated_to_32": 157,
+  "inflated_cells_both_padded": 104,
+  "inflation_bases_hist": {
+   "1": 1121,
+   "2": 243,
+   "3": 50,
+   "4": 16,
+   "5": 3,
+   "6": 1,
+   "8": 4,
+   "9": 1,
+   "10": 1,
+   "11": 1,
+   "12": 2,
+   "13": 3,
+   "14": 4,
+   "15": 2,
+   "16": 3,
+   "17": 2
+  },
+  "distinct_padded_picks_with_full_real_match": {
+   "A (pad rank 3)": [
+    538,
+    0.2379182156133829
+   ],
+   "T (pad rank 1)": [
+    547,
+    0.263254113345521
+   ],
+   "G (pad rank 3)": [
+    571,
+    0.2626970227670753
+   ],
+   "C (pad rank 1)": [
+    557,
+    0.2710951526032316
+   ]
+  },
+  "one_side_padded_full_real_match": {
+   "A (pad rank 3)": [
+    1332,
+    0.23723723723723725
+   ],
+   "T (pad rank 1)": [
+    1295,
+    0.24247104247104248
+   ],
+   "G (pad rank 3)": [
+    1417,
+    0.25688073394495414
+   ],
+   "C (pad rank 1)": [
+    1301,
+    0.2759415833973866
+   ]
+  },
+  "keys": 929,
+  "keys_only_with_padding": 0,
+  "keys_whose_score_rises": 19,
+  "rising_keys_true_overlap": 19,
+  "score_rise_hist": {
+   "1": 13,
+   "2": 5,
+   "4": 1
+  },
+  "top_4n_cutoff_score_hash_vs_real": [
+   14,
+   14
+  ],
+  "keys_above_cutoff_only_because_of_padding": 0,
+  "design": {
+   "gen_len": 20000,
+   "n": 300,
+   "lmin": 60,
+   "lmax": 400,
+   "seed": 22
+  }
+ },
+ "shared_ends": {
+  "reads": 300,
+  "rows": 600,
+  "masks": 64,
+  "read_len_range": [
+   314,
+   2979
+  ],
+  "min_real_bases_at_pick": 15,
+  "share_of_picks_padded": 0.011302083333333334,
+  "python_vs_cpp_value_checks": {
+   "cells": 242,
+   "of_which_padded": 50,
+   "disagreements": 0
+  },
+  "cells_y>=14": 315005,
+  "cells_where_y>=14_decided_by_padding": 0,
+  "cells_inflated": 1613,
+  "cells_inflated_to_32": 916,
+  "inflated_cells_both_padded": 861,
+  "inflation_bases_hist": {
+   "1": 681,
+   "2": 130,
+   "3": 39,
+   "4": 25,
+   "6": 183,
+   "7": 6,
+   "8": 114,
+   "9": 105,
+   "10": 11,
+   "11": 108,
+   "13": 11,
+   "15": 1,
+   "16": 196,
+   "17": 3
+  },
+  "distinct_padded_picks_with_full_real_match": {
+   "A (pad rank 3)": [
+    93,
+    0.3225806451612903
+   ],
+   "T (pad rank 1)": [
+    103,
+    0.11650485436893204
+   ],
+   "G (pad rank 3)": [
+    56,
+    0.32142857142857145
+   ],
+   "C (pad rank 1)": [
+    61,
+    0.3770491803278688
+   ]
+  },
+  "one_side_padded_full_real_match": {
+   "A (pad rank 3)": [
+    1614,
+    0.1325898389095415
+   ],
+   "T (pad rank 1)": [
+    1404,
+    0.08048433048433049
+   ],
+   "G (pad rank 3)": [
+    731,
+    0.2476060191518468
+   ],
+   "C (pad rank 1)": [
+    671,
+    0.36363636363636365
+   ]
+  },
+  "keys": 6400,
+  "keys_only_with_padding": 0,
+  "keys_whose_score_rises": 13,
+  "rising_keys_true_overlap": 13,
+  "score_rise_hist": {
+   "1": 13
+  },
+  "top_4n_cutoff_score_hash_vs_real": [
+   32,
+   32
+  ],
+  "keys_above_cutoff_only_because_of_padding": 0,
+  "design": {
+   "gen_len": 50000,
+   "n": 300,
+   "lmin": 300,
+   "lmax": 3000,
+   "seed": 23,
+   "shared_ends": 20
+  }
+ },
+ "random_long_sub10": {
+  "reads": 300,
+  "rows": 600,
+  "masks": 64,
+  "read_len_range": [
+   2022,
+   7990
+  ],
+  "min_real_bases_at_pick": 15,
+  "share_of_picks_padded": 0.004270833333333333,
+  "python_vs_cpp_value_checks": {
+   "cells": 216,
+   "of_which_padded": 24,
+   "disagreements": 0
+  },
+  "cells_y>=14": 4308,
+  "cells_where_y>=14_decided_by_padding": 0,
+  "cells_inflated": 6,
+  "cells_inflated_to_32": 0,
+  "inflated_cells_both_padded": 0,
+  "inflation_bases_hist": {
+   "1": 6
+  },
+  "distinct_padded_picks_with_full_real_match": {
+   "A (pad rank 3)": [
+    0,
+    null
+   ],
+   "T (pad rank 1)": [
+    5,
+    0.8
+   ],
+   "G (pad rank 3)": [
+    2,
+    0.5
+   ],
+   "C (pad rank 1)": [
+    1,
+    0.5
+   ]
+  },
+  "one_side_padded_full_real_match": {
+   "A (pad rank 3)": [
+    0,
+    null
+   ],
+   "T (pad rank 1)": [
+    5,
+    0.8
+   ],
+   "G (pad rank 3)": [
+    3,
+    0.3333333333333333
+   ],
+   "C (pad rank 1)": [
+    2,
+    0.5
+   ]
+  },
+  "keys": 1730,
+  "keys_only_with_padding": 0,
+  "keys_whose_score_rises": 5,
+  "rising_keys_true_overlap": 5,
+  "score_rise_hist": {
+   "1": 5
+  },
+  "top_4n_cutoff_score_hash_vs_real": [
+   17,
+   17
+  ],
+  "keys_above_cutoff_only_because_of_padding": 0,
+  "design": {
+   "gen_len": 200000,
+   "n": 300,
+   "lmin": 2000,
+   "lmax": 8000,
+   "seed": 24,
+   "sub": 0.1
+  }
+ },
+ "shared_ends_sub10": {
+  "reads": 300,
+  "rows": 600,
+  "masks": 64,
+  "read_len_range": [
+   304,
+   2980
+  ],
+  "min_real_bases_at_pick": 15,
+  "share_of_picks_padded": 0.013307291666666667,
+  "python_vs_cpp_value_checks": {
+   "cells": 267,
+   "of_which_padded": 75,
+   "disagreements": 0
+  },
+  "cells_y>=14": 10437,
+  "cells_where_y>=14_decided_by_padding": 0,
+  "cells_inflated": 26,
+  "cells_inflated_to_32": 24,
+  "inflated_cells_both_padded": 24,
+  "inflation_bases_hist": {
+   "1": 2,
+   "6": 1,
+   "8": 1,
+   "11": 2,
+   "12": 1,
+   "14": 10,
+   "16": 3,
+   "17": 6
+  },
+  "distinct_padded_picks_with_full_real_match": {
+   "A (pad rank 3)": [
+    5,
+    0.0
+   ],
+   "T (pad rank 1)": [
+    3,
+    0.0
+   ],
+   "G (pad rank 3)": [
+    7,
+    0.0
+   ],
+   "C (pad rank 1)": [
+    6,
+    0.125
+   ]
+  },
+  "one_side_padded_full_real_match": {
+   "A (pad rank 3)": [
+    13,
+    0.0
+   ],
+   "T (pad rank 1)": [
+    5,
+    0.0
+   ],
+   "G (pad rank 3)": [
+    11,
+    0.0
+   ],
+   "C (pad rank 1)": [
+    13,
+    0.15384615384615385
+   ]
+  },
+  "keys": 3888,
+  "keys_only_with_padding": 0,
+  "keys_whose_score_rises": 20,
+  "rising_keys_true_overlap": 20,
+  "score_rise_hist": {
+   "3": 2,
+   "6": 2,
+   "7": 2,
+   "8": 4,
+   "9": 3,
+   "10": 1,
+   "11": 1,
+   "14": 4,
+   "17": 1
+  },
+  "top_4n_cutoff_score_hash_vs_real": [
+   22,
+   22
+  ],
+  "keys_above_cutoff_only_because_of_padding": 6,
+  "design": {
+   "gen_len": 50000,
+   "n": 300,
+   "lmin": 300,
+   "lmax": 3000,
+   "seed": 25,
+   "shared_ends": 20,
+   "sub": 0.1
+  }
+ }
+}
