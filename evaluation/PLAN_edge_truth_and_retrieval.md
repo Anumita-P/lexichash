@@ -1,6 +1,7 @@
 # Plan: one bounded cycle — edge truth, retrieval consequence, then go/no-go (16 Dec 2026)
 
-**Status: proposed, not approved. Nothing below has been run.** The decision thresholds in Stage 3 are fixed here, before any
+**Status: approved 16 Dec 2026 with four amendments (Amendments, end of file), which override the text above where they differ.
+Stage 1 may run. Stage 2 waits for one decision: the pair-truth definition (Amendment 0).** The decision thresholds in Stage 3 are fixed here, before any
 Stage 1 or Stage 2 number exists, and are yours to change before approval.
 
 **Feasibility: high.** Every input exists for the same runs as the offset validation (NCTC 38 × 3 seeds, error-free simulations
@@ -103,3 +104,72 @@ Deviations forced by implementation are recorded in a dated addendum before proc
 - A decision note scoring C1–C3 and the drift threshold.
 
 **Left out:** any new retrieval method, a re-scored benchmark AUPRC, and threshold tuning.
+
+## Amendments (16 Dec 2026, written before any Stage 1 or Stage 2 result)
+
+**A0. Pair truth: the 1,000 bp threshold is not confirmed; Stage 2 waits for a decision.** The approval kept ≥ 1,000 bp "if
+DALIGNER documentation confirms that it matches the truth-generation threshold". It does not:
+- The SJS pipeline runs `fasta2DB` and `HPC.daligner` with no options (`Bacterial_pipeline_part2.py` lines 55, 65) and no
+  recorded DALIGNER version. DALIGNER's default minimum alignment length is 1,000 bp in the 2014–2016 releases (man page,
+  Debian `daligner.c` 2016) and 1,500 bp in the later PacBio v1.0 build.
+- More to the point, that length is only a floor for which alignments are found. The benchmark's true pair is defined by
+  θ = a / (l1 + l2 − a) ≥ 0.2 (`lh_eval.py`, as in the LexicHash paper; the *E. coli* truth uses the same θ ≥ 0.2).
+- Proposed instead: primary pair truth = reference-overlap θ ≥ 0.2, computed from unique placements exactly as `simulate_reads.py`
+  and `prepare_long_reads.py` do. Sensitivity: overlap ≥ 1,000 bp and overlap > 0 bp. For reads of about 10 kb, θ ≥ 0.2 needs
+  an overlap of about 3.3 kb, so it is stricter than 1,000 bp, and it is the definition all earlier AUPRC results used.
+- No Stage 2 number is computed until this is decided.
+
+**A1. *E. coli* truth made comparable.**
+- The reference is the one the *E. coli* truth was built on: GCF_000005845.2 (MG1655, NC_000913.3), fetched from the NCBI genomes
+  FTP and checked against its `md5checksums.txt`.
+- The six read sets are mapped with the NCTC command, `minimap2 -c --secondary=yes -N 50 -p 0.5`, with the technology preset
+  (`map-hifi`, `map-ont`) as in `prepare_long_reads.py`.
+- They then get the same unique-placement rule (one placement covering ≥ 50% of the read, MAPQ ≥ 30) and the same mapping gate
+  as Addendum 2. GC is not applicable, because the reads are windows of the reference.
+- *E. coli* then uses the CIGAR verdict like NCTC. If a set fails the gate, or mapping cannot be done, that set is descriptive
+  only and is removed from C2.
+
+**A2. Retrieval unit.**
+- A **key** is one line of `pairwise_results.txt`: (read *i*, read *j*, orientation). A **pair** is the unordered (*i*, *j*);
+  one pair can hold up to two keys, one per orientation.
+- Budget occupancy counts keys. Recall counts distinct pairs.
+- True, false and unjudged are properties of the pair (from placements), so every key of a pair has its class. Locus-correct
+  versus wrong-location is a property of the key.
+- The false-pair oracle removes the keys of false pairs only. Unjudged pairs stay.
+- A pair counts as newly recovered only if none of its keys was in the original pool.
+
+**A3. Oracle, ties and denominators.**
+- **Variants, each reporting pair recall and key occupancy by class:**
+  - the original pool;
+  - the false-pair oracle;
+  - the padding-only oracle (removes the keys that reach the pool only through padding, the P3 keys, and refills);
+  - the whole 20*n* list (pair recall only).
+- **The original pool** is reported both as written by the program and as expected, best and worst over tie order at its cutoff
+  level, because the program's choice within that level is arbitrary.
+- **Refilling.** Each oracle keeps all eligible keys of the levels above its refill level, then fills the remaining *k* slots
+  from the *m* eligible keys of the next level, going down a level when one is used up.
+  - The expected recall gain is computed after deduplication. A not-yet-covered true pair with *r* eligible keys in that level
+    is covered with probability 1 − C(*m* − *r*, *k*) / C(*m*, *k*).
+  - Best bound: one key per new true pair first. Worst bound: keys of false, unjudged and already-covered pairs first.
+  - A refill that would need a level the 20*n* list does not hold completely is flagged.
+- **Denominator:** every pair of uniquely placed reads that meets the pair truth, computed from all placements (not from the
+  ranking), so that the 20*n* ceiling is not inflated.
+
+**A4. Decision criteria made unambiguous.**
+- **C1:** the median across the 38 NCTC per-set false-key budget fractions (each set = mean over seeds). All 38 values are
+  reported, plus *P. falciparum*.
+- **C2:** gated on the expected relative gain (≥ 5%). The absolute gain (percentage points) and the best and worst bounds are
+  reported beside it. The *E. coli* condition is per technology: the median of that technology's three windows meets ≥ 5% for
+  HiFi or for Nanopore, among the sets that pass A1.
+- **C3:** diagnostic, not a gate. Met when the flag rate among false-pair keys is ≥ 50% and the flag rate among true-pair keys is
+  less than half the false-pair rate.
+- **Drift threshold:** NCTC five-edge paths whose edges are all locus-correct, CIGAR truth only. The number of judged paths is
+  reported beside every p90. My addition: a set counts toward 19 of 38 only if each seed has ≥ 50 such judged paths; otherwise it
+  is marked insufficient.
+- **Three outcomes:** the decision note states one of them.
+  1. Repeat-aware retrieval: C1 and C2 met.
+  2. Positional-coherence selection: C1 or C2 not met, and the earlier candidate-selection evidence still supports it.
+  3. Neither is convincing.
+
+  The third remains a permitted outcome; no result is forced.
+- **After the decision note,** this diagnostic line stops. The next phase is algorithmic alternatives and literature novelty.
