@@ -1238,3 +1238,10 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   figures; file list extended. Why: anchored D3 values pooled two populations; NCTC CIGAR values unchanged.
 - `evaluation/results/offset_validation/per_dataset_results.md`: same pointer under the title.
 - Committed tables unchanged.
+
+## Proposed plan: edge truth and retrieval consequence (16 Dec 2026, not approved)
+
+- New `evaluation/PLAN_edge_truth_and_retrieval.md`: one bounded cycle after review (Stage 1 per-edge location truth; Stage 2
+  pool composition, oracle displacement, bridges, signal tables; Stage 3 go/no-go thresholds fixed before any result). Why: the
+  review asked for one final validation pass with a strict stopping condition. Nothing has been run; one timing test of a 20n
+  rerun (NCTC1080 seed 1) was made in a scratch folder.
