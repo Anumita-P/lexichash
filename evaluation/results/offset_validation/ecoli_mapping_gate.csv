@@ -1,0 +1,7 @@
+dataset,reads,len_bin_reads,share_reads_primary_cov50,median_primary_identity,unique_reads,unique_agree_with_tsv_100bp,gate,status
+ecoli_hifi_w1,988,988,1.0,0.9995,988,988,pass,available
+ecoli_hifi_w2,996,996,1.0,0.9996,989,989,pass,available
+ecoli_hifi_w3,1029,1029,1.0,0.9996,1012,1012,pass,available
+ecoli_ont_w1,1019,1019,1.0,0.8778,1017,1017,pass,available
+ecoli_ont_w2,1038,1038,1.0,0.8778,1036,1036,pass,available
+ecoli_ont_w3,1030,1030,1.0,0.8755,1011,1011,pass,available

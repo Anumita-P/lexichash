@@ -75,6 +75,8 @@ seed; sampling error about 1.2 points).
 
 ### Across-chain drift (D1–D3): small per edge, grows with path length, tracks error rate
 
+*[Extended: Stage 1, 16 Dec 2026 — `STAGE1_EDGES.md`. On edges at the right location only, NCTC five-edge p90 is 310 bp (212–484) and no set exceeds 500 bp; *E. coli* now has CIGAR truth (HiFi 7–11 bp, Nanopore 224–247 bp at five edges).]*
+
 *[Qualified: D3 audit, 15 Dec 2026 — `D3_AUDIT.md`.]* D3 paths could pass through edges whose reads do not overlap on the genome; the NCTC CIGAR values below are unchanged when such paths are removed (311 bp at 5 edges), but anchored D3 values in the tables are not to be read pooled, and D2 was not audited.
 
 

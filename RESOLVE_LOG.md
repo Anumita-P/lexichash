@@ -1245,3 +1245,18 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   pool composition, oracle displacement, bridges, signal tables; Stage 3 go/no-go thresholds fixed before any result). Why: the
   review asked for one final validation pass with a strict stopping condition. Nothing has been run; one timing test of a 20n
   rerun (NCTC1080 seed 1) was made in a scratch folder.
+
+## Edge-truth cycle, Stage 1 (16 Dec 2026)
+
+- `evaluation/PLAN_edge_truth_and_retrieval.md`: approved with Amendments A1–A4 (written and committed `fdf8fa5` before any run).
+  A0 records that the 1,000 bp pair threshold is not confirmed by DALIGNER (default 1,000 or 1,500 bp by version; the benchmark's
+  true pair is θ ≥ 0.2) and holds Stage 2 until decided.
+- A1: MG1655 GCF_000005845.2 fetched from the NCBI genomes FTP (md5 checked); six *E. coli* sets mapped with minimap2
+  (`map-hifi` / `map-ont`, `-c --secondary=yes -N 50 -p 0.5`); all pass the gate (`ecoli_mapping_gate.csv`).
+- New `evaluation/offset_validation/stage1_edges.py` (edge verdict; D1/D2/D3 re-split on the committed samples; all reproduction
+  checks pass). New results: `STAGE1_EDGES.md`, `stage1_edges_{nctc,sim,ecoli,malaria}.csv`, `stage1_unknown_split.csv`,
+  `stage1_sim_parity_triangles.csv`, `ecoli_mapping_gate.csv`.
+- `evaluation/results/offset_validation/README.md`: pointer "*[Extended: Stage 1 …]*" under the drift heading. Why: drift is now
+  measured on edges at the right location only.
+- New `evaluation/offset_validation/stage2_rank20.py`: 20n reruns into `/home/claude/ov/rank20` (definition-independent Stage 2
+  input; no Stage 2 number computed).
