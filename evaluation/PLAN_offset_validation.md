@@ -260,3 +260,18 @@ implementation issue of the truth, not of LexicHash, and would confound A3, D2 a
    - TSV-based sets (*E. coli*, simulations) have no CIGAR. Simulated reads are error-free, so the anchored label is exact there.
      For *E. coli* only the anchored (midpoint) truth exists; this is stated with their results.
 3. Nothing else changes: populations, gaps, strata and sampling stay as fixed.
+
+## Addendum 5 (15 Dec 2026): A3 verdict when the higher read does not cover the locus — recorded before the NCTC step-3 run
+
+**What prompted it.** Reading the code against the first malaria and NCTC1080 outputs (results seen), the Addendum 4 rule for A3
+treats a cluster as having *no truth* when the genome position of its lower-read base is not covered by the higher read. A
+cluster that matched a **different copy** of a repeat, outside the reads' true overlap, falls exactly there — so it is dropped
+instead of being counted wrong. That biases A3 upward. The reason is structural, not a result.
+
+**Change.** A third A3 verdict, `gpos`, is added; the Addendum 4 verdict (`cigar`) and the anchored one stay in the tables.
+- For the cluster's representative cell, map **both** matched bases to the genome through their own placements: *G*_lo from the
+  lower read's base, *G*_hi from the higher read's partner base (for '−' keys the anti-diagonal partner).
+- Correct if, for some placement pair on one contig, the strand relation matches the key's label and |*G*_lo − *G*_hi| ≤ *g*.
+- Wrong if at least one placement pair maps both bases and none is correct.
+- Unknown (excluded, counted) only if neither base pair can be mapped (a base in a clipped or unaligned part).
+D2 and D3 are unchanged: they measure drift on edges whose local truth exists, and say so.
