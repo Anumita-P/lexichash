@@ -196,7 +196,7 @@ Exact numbers should be checked against the papers before reuse.
 ## Bearing on directions A, B and C (no design)
 
 - **A, 2-mask bands.** This reading does not cover LSH banding. Still to read: Broder 1997; Indyk & Motwani 1998; *Mining of Massive Datasets* chapter 3; MHAP 2015. MHAP's tf-idf weighting is a related precedent for suppressing common strings.
-- **B, offset + parity union–find.** The mathematics exists (an affine label group), but noisy and multi-cluster offsets are outside it. The global problem with contradictions is NP-hard. The published practice is commit-then-split.
+- **B, offset + parity union–find.** The mathematics exists (an affine label group), but noisy and multi-cluster offsets are outside it. The global problem with contradictions is NP-hard. *[Narrowed in Addendum 1.]* The published practice is commit-then-split.
 - **C, combined.** Kececioglu & Myers order merges by evidence weight, which suggests that the quality of the first merges decides much of the outcome. That supports looking at C. Nothing read shows that banding and offset union–find are complementary.
 
 ## Found and not read
@@ -206,3 +206,10 @@ Exact numbers should be checked against the papers before reuse.
 - [Berlin et al. 2015](https://doi.org/10.1038/nbt.3238), MHAP.
 - Schmitt et al. 2013, a hierarchical heuristic for the orientation problem robust to errors (arXiv:1307.0541).
 - Holm, de Lichtenberg & Thorup 2001, deferred by decision: deletions are not needed.
+
+## Addendum 1 (15 Dec 2026): scope of the hardness result
+
+This corrects the line under direction B marked *[Narrowed in Addendum 1]*, and the same wording in the chat summary.
+- Kececioglu & Myers prove NP-completeness for **ORIENT**: choosing a strand for every fragment so as to keep the maximum total weight of consistent, alignment-verified overlaps. BRANCHING (their layout problem) is NP-complete as well.
+- That does not show that LexicHash candidate retrieval, or any particular offset + parity union–find variant of it, is NP-hard. Our problem differs in its inputs (sketch-level evidence, uncertain offsets), its objective and its output (a candidate list, not a layout).
+- What carries over is weaker. If a design asks for a globally consistent strand assignment that maximises the kept evidence weight, that subproblem contains ORIENT. Greedy merging then has no worst-case guarantee unless the design avoids that formulation.
