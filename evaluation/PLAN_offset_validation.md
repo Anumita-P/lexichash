@@ -171,3 +171,24 @@ attention to opposite strands and repeat-induced ambiguity. (6) Consolidated int
    true vs false keys; for D1, the number of the triangle's three edges that are true pairs in the benchmark's DALIGNER truth
    (θ ≥ 0.2, as in `evaluation/lh_eval.py`; NCTC truth has no strand, so strand is ignored here). This uses the existing truth
    only as a label; it changes no definition. Closure error on triangles with false edges is not interpreted as drift.
+
+## Addendum 2 (15 Dec 2026): step-2 provenance rules and mapping gate — fixed before any assembly is used
+
+**Routes.** ENA's portal search API (metadata) and NCBI's genomes FTP (assembly FASTA and `assembly_report.txt`) are reachable
+from the workspace; ENA's FASTA endpoint is not. minimap2 is the official 2.31-r1302 x64 release binary, as in batch 49.
+
+**Provenance (per data set, recorded in a table before mapping).**
+1. ENA: runs and assemblies whose `strain` is the data set's NCTC number (written with or without a space).
+2. **Matched** only if there is exactly one PacBio sample for that strain in the NCTC 3000 study (PRJEB6403) and exactly one
+   assembly in PRJEB6403 built on that same BioSample; NCBI's `assembly_report.txt` must name the same BioSample and strain.
+3. Anything else (no assembly, several candidate assemblies or samples, a mismatch) → **unavailable**; no other assembly is used.
+4. Limit: the SJS read headers carry no PacBio movie names, so the exact run cannot be confirmed from the reads; the match is at
+   sample level, and the gate below checks it empirically.
+5. Completeness recorded: assembly level, number of sequences, total length, GC.
+
+**Mapping.** `minimap2 -x map-pb -c --secondary=yes -N 50 -p 0.5 -t 2 <assembly> <reads>` (as batch 49), PAF kept.
+
+**Gate (applied to the mapping, before any step-3 analysis).** A matched data set stays in only if (i) ≥ 90% of its reads have a
+primary alignment covering ≥ 50% of the read, (ii) the median identity of those primary alignments (matching bases / alignment
+block length) is ≥ 0.75, and (iii) the read set's GC differs from the assembly's by ≤ 0.02. Failing any → unavailable, reported
+with the values.
