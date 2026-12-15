@@ -1156,3 +1156,6 @@ established results from our extrapolations. No code, experiment or design. DOIs
   - Part 2: Broder 1997, Indyk & Motwani 1998 (journal version 2012), MMDS ch. 3, MHAP (2014 preprint), Westbrook & Tarjan 1989 (definition only) and the Galil & Italiano survey.
 - `literature/union_find_overlap_log.md`: Addendum 2 (MHAP version; dynamic-connectivity deferral reconsidered), with pointers at the two affected lines.
 - No analysis batch, retrieval change or parameter change.
+- 15 Dec: `literature/coordinate_map_and_lsh_log.md`, new section "Review, 15 Dec 2026", recording the six agreed findings, the
+  three questions for the next pass (padding audit, MHAP median estimator under repeats, dynamic edge-deletion structures) and the
+  items still held.

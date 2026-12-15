@@ -222,3 +222,31 @@ Consider a genuine matched block between reads lo and hi.
    - Deciding what to undo is untouched by all of it.
 
 The real-data check of offset uncertainty and three-read chains remains held for your review and approval.
+
+## Review, 15 Dec 2026: current findings and next questions
+
+**Current findings agreed in review.** These record decisions and constraints, not new results.
+
+1. **Coherence is not yet a read-to-read coordinate relation.**
+   - The '−' offset must be corrected by −1 (Part 1.3) before offsets are composed across edges.
+   - The midpoint form (*u* → −*u* under a strand flip) is the representation to use.
+2. **Offset spread is not sequencing uncertainty alone.**
+   - Exact repeats of 32 bases or more can give several offset clusters in error-free reads (Part 1.3 (iii), code-established).
+   - Any edge representation must separate ambiguity (several placements) from displacement (drift from sequencing errors).
+3. **Padding is a separate correctness concern.**
+   - Padding can extend *y*, and its rank depends on the mask base (Part 1.1 item 4).
+   - It needs a code-level audit before match lengths are used as confidence weights.
+4. **Rollback union–find is not a general answer to inconsistent evidence.**
+   - LIFO undo fits only a stack-shaped merge history.
+   - Keeping redundant evidence and later deleting arbitrary edges is a different problem, so Holm et al. is relevant again (Part 2.5).
+5. **MHAP is a precedent for keeping two steps apart:** hash-hit evidence (stage 1) and positional overlap estimation (stage 2, median position difference). The position estimate is not part of the hash match itself (Part 2.4).
+6. **Banding recall is per pair.** Independence within a pair does not justify one global recall estimate when pairs differ in match rate. The relevant quantity is pair-level recall averaged over pairs (Part 2.3).
+
+**Next literature/code pass: three questions.**
+- (a) Can padding produce false or artificially long candidate matches, and under exactly which masks? This is a code audit, with synthetic cases only.
+- (b) How does MHAP's median-position estimator behave under repeated sequence and several positional clusters? This is reading: MHAP methods and code documentation.
+- (c) Which dynamic graph structures support arbitrary edge deletion while keeping useful connectivity or consistency information, and what would their costs mean at LexicHash's scale? This is reading: Holm et al. 2001 and the structures it builds on.
+
+**Still held.**
+- The real-data offset-uncertainty and three-read-chain analysis. It is to be proposed separately for review before it runs.
+- No retrieval algorithm is to be built from these findings yet: they are constraints a valid algorithm must handle.
