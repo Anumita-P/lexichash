@@ -234,3 +234,29 @@ seed 1; truth from the simulated positions (exact). Steps 1 and 3 run unchanged 
 
 **Step 5 (malaria).** The 2,000-read set with the batch-49 3D7 PAF (same placement rules as step 3), steps 1 and 3 unchanged,
 seeds 1–3; opposite-strand results reported in full.
+
+## Addendum 4 (15 Dec 2026): truth labels must account for indels — deviation recorded before the full step-3 run
+
+**What prompted it.** A test of the step-3 code on one data set and seed (NCTC1080, seed 1; results seen) showed that the
+Addendum 3 truth label, anchored at the alignment start and ignoring indels, is itself imprecise by roughly the amount being
+measured: for single-cluster pool edges the direct label's error against that truth had a median of 149 bp, comparable to the
+edges' own cluster spans. PacBio CLR reads carry many insertions, so a start-anchored map drifts along the read. This is an
+implementation issue of the truth, not of LexicHash, and would confound A3, D2 and D3.
+
+**Change (applies to steps 3–5).** Both truths are computed and reported; neither replaces the other.
+1. **As planned** (Addendum 3 items 1–2): start-anchored labels. Reported unchanged, labelled `anchor`.
+2. **Local CIGAR truth**, labelled `cigar`: each placement's CIGAR (`cg` tag, from `-c`) maps read positions to genome positions
+   exactly within aligned blocks (positions inside an insertion take the nearest aligned base; positions outside the alignment
+   are not mapped). A key's or edge's truth label is evaluated **at its own matched bases**: the cluster's representative mask
+   (the mask whose offset is closest to the cluster median) gives a matched base *x*_lo in the lower read; its genome position
+   is mapped into the higher read through that read's placement, giving the true *x*_hi, and so the true label
+   *b* = *u*(*x*_hi) − *a*·*u*(*x*_lo) at that location.
+   - A3: a cluster is correct if its median offset is within *g* of that local truth (any placement pair).
+   - D2: composed and direct labels of (*x*, *z*) are both compared with the local truth at the direct edge's representative
+     base in read *x*.
+   - D3: the composed label is applied to the first edge's representative base in the path's first read; the truth is that
+     base's genome position mapped into the last read. Paths whose last read does not cover that genome position are excluded
+     and counted.
+   - TSV-based sets (*E. coli*, simulations) have no CIGAR. Simulated reads are error-free, so the anchored label is exact there.
+     For *E. coli* only the anchored (midpoint) truth exists; this is stated with their results.
+3. Nothing else changes: populations, gaps, strata and sampling stay as fixed.
