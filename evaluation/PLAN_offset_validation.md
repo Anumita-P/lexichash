@@ -167,3 +167,7 @@ attention to opposite strands and repeat-induced ambiguity. (6) Consolidated int
    at *c*, and how many actual pool keys have real-base MAXY < *c*.
 8. **Strata available at step 1:** read count, mean and N50 read length, GC. Error rate and repeat content come with references
    (step 2) and are added then.
+9. **Descriptive breakdown added before running (15 Dec 2026).** D1 and A2 are also reported by benchmark truth status: for A2,
+   true vs false keys; for D1, the number of the triangle's three edges that are true pairs in the benchmark's DALIGNER truth
+   (θ ≥ 0.2, as in `evaluation/lh_eval.py`; NCTC truth has no strand, so strand is ignored here). This uses the existing truth
+   only as a label; it changes no definition. Closure error on triangles with false edges is not interpreted as drift.
