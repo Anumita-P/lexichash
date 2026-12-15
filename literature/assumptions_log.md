@@ -17,16 +17,24 @@ never overwritten.
 | 15 Dec 2026 | All 41 NCTC sets are PacBio; their truth has no coordinates or strand; ≤ 1.5% opposite-strand pairs | Repository (`prepare_nctc.py`, `evaluation/README.md` batch 12) + Baharav et al. 2020 | `evaluation/PLAN_offset_validation.md` §2 |
 | 15 Dec 2026 | MHAP (commit `f21c20a`) places overlaps by a two-pass upper median of 12-mer shifts, at most two records per shared hash, no repeat filter in stage 2 | Code | `mhap_median_and_dynamic_connectivity_log.md` A.1 |
 | 15 Dec 2026 | A median lies in an interval holding more than half of the values | Derived (proof) | same file, A.2 |
+| 15 Dec 2026 | **Correction to the 15 Dec "≤ 1.5% opposite-strand" row:** that share describes the NCTC truth file, not the reads. The SJS pipeline keeps only same-orientation DALIGNER alignments; on the references 21–41% (median 32%) of overlapping, uniquely placed read pairs are on opposite strands | Code (`Bacterial_pipeline_part2.py` lines 125, 148, commit `b8305f3`) + minimap2 placements, 38 sets | `evaluation/PLAN_offset_validation.md` Addendum 3; `evaluation/results/offset_validation/README.md` |
+| 15 Dec 2026 | Padding puts false keys into the pool on real NCTC reads, strongly depending on the mask set (keys entering only through padding: median 0 / 4 / 32 per set for seeds 1 / 2 / 3; max 184) | Step 1, 41 sets × 3 seeds; error-free simulations median 0 | results README, "Padding" |
+| 15 Dec 2026 | Several offset clusters per key occur without sequencing errors (error-free reads: median 5.4% of pool keys) | Step 4 simulations, 38 sets | results README, "Within-pair ambiguity" |
+| 15 Dec 2026 | When a key has a true cluster, the median-chosen cluster is it in ≥ 99.8% of NCTC keys; keys with no majority cluster are few (median 24 per set) and the median picks the truth in about 30% of them | Step 3 (genome-position verdict, Addendum 5), 38 sets | results README |
+| 15 Dec 2026 | Composed offsets drift with path length (NCTC 90th percentile 143 bp at 2 edges, 312 bp at 5) and across sets with sequencing error rate (ρ = 0.68), not read length | Step 3 D2–D3, 38 sets; descriptive Spearman | results README, "Across-chain drift" |
+| 15 Dec 2026 | NCTC repeat content is not negligible: 1.4–10% of 32-mers repeated, longest exact repeat 1.5–13.3 kb per assembly | Step 3 repeat statistics, 38 assemblies | `step3_nctc_strata.csv` |
 
 ## Hypotheses (not tested)
 
 | Date | Hypothesis | What would test it | Status |
 |---|---|---|---|
-| 15 Dec 2026 | On the malaria reads, padding raises some keys' scores, including repeat-induced (false) keys | Count padded picks and raised keys on real data | Held (real data not approved) |
-| 15 Dec 2026 | Padding inflation, multi-cluster offsets and chain drift occur across the NCTC benchmark, not only in malaria | `evaluation/PLAN_offset_validation.md`, all 41 sets per data set | Held (proposed, not approved) |
-| 15 Dec 2026 | Repeat content in the NCTC genomes is low enough to ignore | Not to be assumed: measure it (plan 4.6) | Open |
+| 15 Dec 2026 | On the malaria reads, padding raises some keys' scores, including repeat-induced (false) keys | Count padded picks and raised keys on real data | Held (real data not approved) · **Tested 15 Dec:** 1–9 keys per seed enter the malaria pool only through padding; truth of those keys not separately judged |
+| 15 Dec 2026 | Padding inflation, multi-cluster offsets and chain drift occur across the NCTC benchmark, not only in malaria | `evaluation/PLAN_offset_validation.md`, all 41 sets per data set | Held (proposed, not approved) · **Tested 15 Dec:** yes, in every NCTC set (see Confirmed) |
+| 15 Dec 2026 | Repeat content in the NCTC genomes is low enough to ignore | Not to be assumed: measure it (plan 4.6) | Open · **Measured 15 Dec: rejected** (see Confirmed) |
 | 15 Dec 2026 | The batch-46 "longest prefix" feature is partly inflated by padding | Same count, restricted to that feature | Held |
-| 15 Dec 2026 | For most true keys, the true offset cluster holds a majority of matching masks | Per-key cluster shares on real data | Held (part of the deferred offset analysis) |
+| 15 Dec 2026 | For most true keys, the true offset cluster holds a majority of matching masks | Per-key cluster shares on real data | Held (part of the deferred offset analysis) · **Partly tested 15 Dec:** no-majority keys are a median 24 per set; the share of true keys whose true cluster holds a majority was not computed as such |
 | 15 Dec 2026 | Repeats attract picks across many masks (no analogue of MHAP's per-hash cap) | Synthetic repeat genome, or real data | Open |
 | 15 Dec 2026 | The end effect (selection drops candidates that run off the read end) costs a measurable share of true-pair masks | Synthetic overlap pairs near read ends | Open |
 | 15 Dec 2026 | At 2,000 reads, recomputing components is cheaper than a dynamic connectivity structure | Derived from bounds, constants ignored | Open |
+| 15 Dec 2026 | The read-start pattern behind seed-3 mask 91 (a run of A then GAGAGA…, in a median 2.1% of reads' first 40 bases) is a remnant of the PacBio SMRTbell adapter | Align read starts to the adapter sequence | Open |
+| 15 Dec 2026 | Opposite-strand overlaps missing from the NCTC truth change published NCTC scores | Re-score with a truth that includes them (outside the approved analysis) | Open — flagged for review only |

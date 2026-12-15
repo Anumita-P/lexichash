@@ -1194,3 +1194,32 @@ Proposal only; nothing run.
   P3 cutoff, strata). Written before any step-1 run.
 - `evaluation/pf_groups/sketch_positions.cpp`: header comment line 10 and lines 88–91 added — also writes `len.bin` (read lengths
   after `read_fasta`'s cleaning), needed for offsets on reads whose FASTA contains non-ACGT characters. No other change.
+
+## Offset validation run: provenance, deviations and results (branch `seed-paper-experiments`, 15 Dec 2026)
+
+Steps 1–6 of the approved sequence. No change to retrieval, MAXY or coherence scoring, thresholds, or the set of data sets.
+- `evaluation/PLAN_offset_validation.md`, each addendum committed before the runs it governs:
+  - Addendum 2: assembly provenance rules and the mapping gate (≥ 90% of reads primary-covered ≥ 50%, median identity ≥ 0.75,
+    GC within 0.02); fetch routes (ENA portal API, NCBI genomes FTP) because the ENA FASTA endpoint was refused here.
+  - Addendum 3: the SJS truth is same-orientation only; fixed step-3/4/5 details (placements, anchored label, A3 cluster choice,
+    A4 (i), D2, D3 walks with seed 1, strata, simulation design, *E. coli* and malaria truth).
+  - Addendum 4 (deviation): CIGAR-local truth added beside the anchored truth. Why: on the NCTC1080 seed-1 test run the anchored
+    label disagreed with an edge's own label by a median 149 bp (indel drift). Seen before it: that one test run.
+  - Addendum 5 (deviation): A3 genome-position verdict. Why: the Addendum-4 rule dropped clusters whose locus the other read does
+    not cover, which is where wrong-copy clusters fall. Seen before it: NCTC step-3 A3 under the anchored and CIGAR truths.
+- New `evaluation/offset_validation/`: `ovlib.py` (offsets, clusters, triangles, placements, truth labels, repeat statistics),
+  `step1_noref.py`, `step2_provenance.py`, `step3_ref.py`, `run_steps3to5.py`, `summarise.py`.
+- Fixes found during the run, before final numbers: `ovlib.repeat_stats` failed on contigs shorter than a hash level (fixed;
+  NCTC step 3 and malaria rerun, malaria strata unchanged); the reverse-complement table in the first repeat code was wrong
+  (rewritten and tested on synthetic inverted and direct repeats).
+- New `evaluation/results/offset_validation/`: result CSVs for steps 1, 3, 4 and 5, `step2_provenance.tsv`, `step2_gate.tsv`,
+  `per_dataset_results.md` (per data set, seeds side by side; pooled secondary), `fig_offset_validation.png`, and `README.md`
+  (consolidated interpretation). Per-key and per-triangle tables, mappings and assemblies are not committed (regenerable).
+- Data sets: all 41 NCTC sets matched an assembly on the same BioSample; NCTC4450, NCTC4672 (coverage) and NCTC5052 (GC alone)
+  failed the gate and are marked unavailable for reference-based steps; no substitute assembly was used.
+- `evaluation/README.md`: batch 12, pointer "*[Scope: Addendum, 15 Dec 2026 …]*" added after the "at most 1.5 %" sentence, and a
+  dated addendum at the end. Why: that share describes the truth file, not the reads (21–41% of overlapping pairs are on opposite
+  strands on the references).
+- `literature/assumptions_log.md`: correction row for the 1.5% fact; five confirmed rows from the results; status notes appended to
+  four hypotheses; two new open hypotheses (adapter origin of the read-start pattern; effect of missing opposite-strand pairs on
+  NCTC scores).

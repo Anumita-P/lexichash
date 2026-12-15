@@ -83,6 +83,7 @@ the scoring uses numpy); more cores make them faster, a GPU does not.
   k-mers with their own reverse complement); the estimate of the opposite-strand share is 47.5 % against 48.2 % in the labels.
   Result in `results/strand_composition.csv`: all 41 NCTC data sets have at most 1.5 % opposite-strand pairs (pooled 0.3 % of the decided
   pairs, 3.9 % undecided); P. falciparum 47.5 %. So the reverse-complement settings can be judged on one data set only (P. falciparum).
+  *[Scope: Addendum, 15 Dec 2026 (end of file) — this is the share among the truth file's pairs, not among the reads' overlaps.]*
 * `plot_rc_analysis.py` draws `results/rc_analysis.{png,svg}` (AUPRC of max-y, exp-decay and mean of top 100 in the three settings for a
   mixed-strand and a single-strand data set, plus the opposite-strand share of every data set) and writes `results/rc_analysis_table.md`
   (same numbers with the paired change and the number of seeds in which the new scorer wins). The command is in the docstring.
@@ -165,3 +166,11 @@ Six real-read sets made with `prepare_long_reads.py` (E. coli K-12 MG1655: PacBi
 
 ## Seed-paper experiments (batch 31)
 Plan and decision rules fixed before any result: `PLAN_batch31.md`. Results: `results/batch31/` (E1 `e1/pair_curves_summary.md`, `e1/short400_summary.md`; E2 `e2/e2_summary.md`; E3 `e3_nctc/reductions_summary.md`, `e3_sim/reductions_summary.md`; E4 `e4/e4_summary.md`). Scripts: `error_model.py` (iid error model with substitution share and homopolymer share), `pair_error_curves.py` (E1: pair level, `run` then `summary`), `make_error_grid.py` with `simulate_error_grid.py` (error grids for E2, E3, E4), `reduce_reads.py` and `reduction_study.py` (E3: raw, homopolymer-compressed `hpc` and run-capped `cap2` reads, truth from the original reads via `--truth-fasta`), `tolerant_match.py` (E4: y recomputed from the sketches allowing one substitution, insertion or deletion run). `scorer_ablation.py` now also reports precision at 80 % recall and recall at 90 % precision. Cluster jobs: `hpc/submit_batch31.sh` (hpc/README.md, section G).
+
+## Addendum, 15 Dec 2026: opposite-strand share in the NCTC truth (batch 12)
+
+Batch 12 measured the strand of the pairs listed in each NCTC truth file, and the "at most 1.5 %" holds for those pairs. It does not
+describe the reads: the truth comes from the SJS pipeline, which keeps only same-orientation DALIGNER alignments
+(`Bacterial_pipeline_part2.py` lines 125 and 148, commit `b8305f3`). Placing the reads on their NCTC 3000 assemblies shows 21–41 %
+(median 32 %) of overlapping, uniquely placed pairs on opposite strands in the 38 sets that passed the mapping gate
+(`results/offset_validation/README.md`). Whether this changes any benchmark score has not been evaluated.

@@ -1,0 +1,2 @@
+dataset,error_rate,repeat_share_32mers,longest_exact_repeat,reads_placed,reads_unique,opposite_strand_share_overlapping_unique_pairs,overlapping_unique_pairs
+pfalciparum,0.11744534933561934,0.11134608298875086,23704,1684,1552,0.48316777041942605,3624
