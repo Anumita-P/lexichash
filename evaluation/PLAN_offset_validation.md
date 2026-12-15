@@ -192,3 +192,45 @@ from the workspace; ENA's FASTA endpoint is not. minimap2 is the official 2.31-r
 primary alignment covering ≥ 50% of the read, (ii) the median identity of those primary alignments (matching bases / alignment
 block length) is ≥ 0.75, and (iii) the read set's GC differs from the assembly's by ≤ 0.02. Failing any → unavailable, reported
 with the values.
+
+## Addendum 3 (15 Dec 2026): steps 3–5 implementation details — fixed before any step-3 result
+
+**Found while preparing step 3 (code-established, recorded before use).** The SJS ground truths keep only DALIGNER alignments in
+the same orientation (`Bacterial_pipeline_part2.py`, the `x[2] == 'n'` tests at its lines 125 and 148). The NCTC truth therefore
+omits every opposite-strand overlap. The batch-12 finding "≤ 1.5% opposite-strand pairs" describes this truth, not the reads.
+Consequences: in step 1's descriptive truth breakdown (Addendum 1, item 9), true opposite-strand overlaps count as false; the
+reference truth of step 3 has no such restriction. Whether the benchmark's NCTC scores are affected is outside this plan and is
+noted for review, not acted on.
+
+**Step 3 (NCTC, reference-based).**
+1. **Placements** (4.4): every PAF line (primary or secondary) covering ≥ 50% of the read. Uniquely placed: exactly one such
+   placement, and it is primary with MAPQ ≥ 30. A placement maps read base *x* to genome position *G* = σ*x* + *c*
+   (σ = +1: *c* = *t*_start − *q*_start; σ = −1: *c* = *t*_start + *q*_end − 1), ignoring indels.
+2. **Truth label** of reads lo, hi with placements on one contig: *a* = σ_lo σ_hi,
+   2*b* = *a*(*L*_lo − 1) − (*L*_hi − 1) + 2σ_hi(*c*_lo − *c*_hi) (midpoint convention, Section 4.2). For **pairs** (A3, D2) only
+   placement pairs whose genome intervals overlap count; for **path endpoints** (D3) any two placements on one contig.
+   Circular contigs are not unwrapped (overlaps across an origin are missed; noted).
+3. **Agreement**: strand label equal and |offset − truth| ≤ *g*.
+4. **A3.** Population: pool keys with ≥ 2 matching masks whose truth set is non-empty. The **median-chosen cluster** is the cluster
+   containing the median of all the key's offsets (`numpy.median`); if that value falls between clusters, the nearer cluster.
+   It is correct if its median agrees with a truth label. Reported for keys with and without a majority cluster (> half the key's
+   masks), single-cluster vs ambiguous keys, and uniquely placed vs ambiguous strata. Pool keys with an empty truth set are
+   counted apart (no true placement found).
+5. **A4 (i).** Pair identity = mean of the two reads' primary-alignment identities; A2 is repeated on pool keys whose pair identity
+   is in the top quartile of the data set's pool keys with both reads mapped.
+6. **D2.** Triangles as in step 1 (same edges, each *g*) whose three reads are all uniquely placed: error of the composed label and
+   of the direct label against the truth label of (*x*, *z*); parity errors counted apart.
+7. **D3.** Paths of 2–5 edges in the single-cluster pool graph, through uniquely placed reads only, endpoints on one contig. Sampled
+   by self-avoiding random walks from uniformly chosen uniquely placed reads with ≥ 1 such edge, seed 1, until 1,000 paths per
+   length or 100,000 attempts; the number obtained is reported. Error of the composed label against the endpoints' truth label.
+8. **Strata added**: error rate = 1 − median primary identity (gate table); repeat content = share of canonical 32-mers of the
+   assembly occurring ≥ 2 times; longest exact repeat (either strand, 64-bit rolling hash, binary search on length).
+9. **Opposite strands**: share of truth-overlapping read pairs whose placements are on opposite strands, per data set.
+
+**Step 4 (controls).** Error-free reads: per available NCTC data set, the same number of reads with the same lengths (the real
+lengths, in random order), start uniform within a contig (reads longer than the contig skipped and replaced), strand 50/50,
+seed 1; truth from the simulated positions (exact). Steps 1 and 3 run unchanged on them, reported apart from real data. The six
+*E. coli* sets of batch 29 are analysed as in steps 1 and 3 with their own reference truth (their reads' reference intervals).
+
+**Step 5 (malaria).** The 2,000-read set with the batch-49 3D7 PAF (same placement rules as step 3), steps 1 and 3 unchanged,
+seeds 1–3; opposite-strand results reported in full.
