@@ -1223,3 +1223,18 @@ Steps 1–6 of the approved sequence. No change to retrieval, MAXY or coherence 
 - `literature/assumptions_log.md`: correction row for the 1.5% fact; five confirmed rows from the results; status notes appended to
   four hypotheses; two new open hypotheses (adapter origin of the read-start pattern; effect of missing opposite-strand pairs on
   NCTC scores).
+
+## D3 audit after review (branch `seed-paper-experiments`, 15 Dec 2026)
+
+Review point: error-free simulations had 0 bp closure and 0 bp two-edge error but D3 path errors of 10⁵–10⁶ bp.
+- `evaluation/PLAN_offset_validation.md`: Addendum 6 (committed `03c8e72` before any audit number was computed) — the cause read
+  from the code (D3 walks through unsupported edges; D1/D2 do not), and five audit items.
+- New `evaluation/offset_validation/d3_audit.py` (synthetic, strata, trace, parity). It copies the D3 loop; all 249 runs
+  reproduce the committed pooled values exactly.
+- New results: `D3_AUDIT.md`, `d3_audit_by_edge_support_{nctc,sim,ecoli,malaria}.csv`, `d3_trace_sim_NCTC74_s1.md`,
+  `d3_audit_sim_parity_triangles.csv`.
+- `evaluation/results/offset_validation/README.md`: pointer "*[Qualified: D3 audit …]*" with one sentence under the drift
+  heading; pointers with all-supported values at the *E. coli* HiFi and Nanopore 5-edge figures and at the malaria drift
+  figures; file list extended. Why: anchored D3 values pooled two populations; NCTC CIGAR values unchanged.
+- `evaluation/results/offset_validation/per_dataset_results.md`: same pointer under the title.
+- Committed tables unchanged.

@@ -75,6 +75,9 @@ seed; sampling error about 1.2 points).
 
 ### Across-chain drift (D1–D3): small per edge, grows with path length, tracks error rate
 
+*[Qualified: D3 audit, 15 Dec 2026 — `D3_AUDIT.md`.]* D3 paths could pass through edges whose reads do not overlap on the genome; the NCTC CIGAR values below are unchanged when such paths are removed (311 bp at 5 edges), but anchored D3 values in the tables are not to be read pooled, and D2 was not audited.
+
+
 - D1 (no reference), triangles whose three edges are true pairs: closure discrepancy median 33 bp, 90th percentile 156 bp; above
   500 bp in 0.4%. Parity (strand) failures 0.5% of all triangles. Error-free reads: 0 bp.
 - D2 (CIGAR truth): an edge's own label is exact (median 0 bp, 90th percentile 4.5 bp); a label composed over two edges is off by
@@ -88,14 +91,14 @@ seed; sampling error about 1.2 points).
 ### Supplementary cohorts
 
 - ***E. coli* HiFi** (3 sets): ambiguity 0.2–2.1%, cluster span median 4 bp, triangle closure median 1 bp (90th percentile 5–6 bp),
-  5-edge path p90 13–22 bp; the median picks the true cluster in 99.8–100% of keys. ***E. coli* Nanopore** (3 sets): ambiguity
-  0.4–2.5%, span 112–119 bp, closure median 33–35 bp (p90 123–135 bp), 5-edge path p90 570–860 bp, median correct 95–96%. Their truth is midpoint-anchored only, so error against truth includes indel drift (direct-label median
+  5-edge path p90 13–22 bp *[Qualified: D3 audit, 15 Dec 2026 — `D3_AUDIT.md`.]* (all-supported paths: 12.5–16 bp); the median picks the true cluster in 99.8–100% of keys. ***E. coli* Nanopore** (3 sets): ambiguity
+  0.4–2.5%, span 112–119 bp, closure median 33–35 bp (p90 123–135 bp), 5-edge path p90 570–860 bp *[Qualified: D3 audit, 15 Dec 2026 — `D3_AUDIT.md`.]* (all-supported paths: 511–614 bp), median correct 95–96%. Their truth is midpoint-anchored only, so error against truth includes indel drift (direct-label median
   about 100 bp for Nanopore). Organism, depth and platform all differ from NCTC; differences are not attributed to technology alone.
 - ***P. falciparum*** (error rate 0.117; 11.1% of 32-mers repeated; longest exact repeat 23.7 kb; 48% of overlapping pairs on
   opposite strands): ambiguity 9–13% of pool keys (true keys 23–26%), above every NCTC set. Only 43–58% of uniquely placed pool
   keys have a true cluster (more false candidates), but when one exists the median picks it 99.5–99.8% of the time (98.8–100% for
   ambiguous keys). Drift is larger than in any NCTC set: 90th-percentile path error 232–270 bp at 2 edges and 563–1,468 bp at
-  5 edges across seeds; composed-label p90 260–364 bp. Padding: 1–9 keys per seed enter the pool only through padding.
+  5 edges across seeds; composed-label p90 260–364 bp. *[Qualified: D3 audit, 15 Dec 2026 — `D3_AUDIT.md`.]* These mix drift with wrong-locus edges between overlapping reads (24–44% of all-supported malaria paths have a strand-parity error). Padding: 1–9 keys per seed enter the pool only through padding.
 
 ## What this does and does not say
 
@@ -110,6 +113,7 @@ seed; sampling error about 1.2 points).
 ## Files
 
 - `step1_per_dataset_seed_gap.csv` — P1–P3, A1–A2, D1 for 41 NCTC sets × 3 seeds × gaps 500/100/2000.
+- `D3_AUDIT.md`, `d3_audit_by_edge_support_{nctc,sim,ecoli,malaria}.csv`, `d3_trace_sim_NCTC74_s1.md`, `d3_audit_sim_parity_triangles.csv` — the D3 audit (Addendum 6).
 - `step3_nctc_per_dataset_seed_gap.csv`, `step3_nctc_strata.csv` — A3, A4 (i), D2, D3 and strata for 38 sets.
 - `step2_provenance.tsv`, `step2_gate.tsv` — assembly provenance and the mapping gate for all 41.
 - `step4_sim_*`, `step4_ecoli_*`, `step5_malaria_*` — the same quantities for the other cohorts.
