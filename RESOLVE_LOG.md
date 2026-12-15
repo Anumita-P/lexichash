@@ -1177,3 +1177,11 @@ Review questions (a)–(c). Code and synthetic reads only; no real data, analysi
   - New "Addendum 1 (15 Dec 2026)" at the end: *d* is independent of *y*, so the exclusion rule of 1.3 (iv) applies only to
     block extents and MAXY. Why: the padding audit's algebra (D4).
 - New `literature/assumptions_log.md`: confirmed facts and open hypotheses from this pass, kept apart.
+
+## Validation plan for offsets, padding and chain drift (branch `seed-paper-experiments`, 15 Dec 2026)
+
+Proposal only; nothing run.
+- New `evaluation/PLAN_offset_validation.md`: NCTC (41 sets) primary, malaria complementary; definitions fixed in advance for
+  padding (P1–P3), within-pair ambiguity (A1–A4), truth with placement ambiguity, and across-chain drift (D1–D3); approvals needed.
+- `literature/coordinate_map_and_lsh_log.md`: new section "Review, 15 Dec 2026 (second)" at the end recording the decisions.
+- `literature/assumptions_log.md`: one confirmed fact (NCTC technology, truth format, strand mix) and two hypotheses added.

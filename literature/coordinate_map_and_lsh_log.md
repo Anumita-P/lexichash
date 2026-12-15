@@ -263,3 +263,12 @@ Affects Part 1.3 (iv) and Part 1.5 item 2 (pointers added there). Source: `evalu
 - **Unchanged.** The '−' off-by-one of Part 1.3 (*d* = exact invariant + 1) and the anchor (the pick's first base is the last
   base of the forward block) both stand: the anchor *L* − *p* − 1 does not involve *y* either.
 
+
+## Review, 15 Dec 2026 (second): validation cohorts
+
+Decisions recorded (no experiment authorised): NCTC (all 41 sets, reported per data set) is the primary validation and
+*P. falciparum* a complementary stress test; within-pair ambiguity and across-chain drift are measured separately; a mapper's
+primary alignment is not truth in repeats. The proposed analysis, with definitions fixed in advance and the approvals it needs,
+is `evaluation/PLAN_offset_validation.md`. Facts found while writing it: NCTC is single-technology (PacBio), its truth has no
+coordinates or strand, and it has ≤ 1.5% opposite-strand pairs, so '−' relations can be tested only on malaria (and the
+*E. coli* HiFi/Nanopore sets, if included).
