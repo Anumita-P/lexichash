@@ -275,3 +275,30 @@ instead of being counted wrong. That biases A3 upward. The reason is structural,
 - Wrong if at least one placement pair maps both bases and none is correct.
 - Unknown (excluded, counted) only if neither base pair can be mapped (a base in a clipped or unaligned part).
 D2 and D3 are unchanged: they measure drift on edges whose local truth exists, and say so.
+
+## Addendum 6 (15 Dec 2026): D3 audit after review — recorded before any stratified D3 number is computed
+
+**What prompted it.** Review of the results (15 Dec): the error-free simulations give 0 bp triangle closure and 0 bp composed
+two-edge error, yet anchored five-edge path errors of 10⁵–10⁶ bp. Reading the code (`step3_ref.py`, D3 block), before computing
+anything new: D3 walks over **every** single-cluster pool edge between uniquely placed reads, and requires only that the two
+endpoints lie on one contig. D1's "3-true" triangles keep only true pairs, and D2 keeps only triangles whose (*x*, *z*) pair
+overlaps on the reference. So D3 paths, unlike D1 and D2, can pass through a **false edge** (two reads whose placements do not
+overlap): such an edge carries the offset of a repeat copy elsewhere, and the composed label is then wrong by a genome distance.
+This is a difference in the populations, which the plan did not state; the reported D3 tables mix the two.
+
+**Audit (diagnostic only; no definition used for the reported results changes).**
+1. **Edge support.** An edge is *reference-supported* if both reads' (unique) placements are on one contig and their intervals
+   overlap by > 0 bp — the same test as `truth_labels(..., require_overlap=True)`. Otherwise *unsupported*.
+2. **Stratified D3.** For every run already analysed (NCTC 38 × 3, simulations 38 × 3, *E. coli* 6 × 3, malaria 1 × 3), at the
+   500 bp gap only, the **same** sampled paths (same code, same seed 1) are re-generated and each path is labelled *all edges
+   supported* or *≥ 1 unsupported* (with the count). Anchored and CIGAR errors are tabulated per stratum. The pooled column of
+   the original tables stays as it is; a pointer is added to it.
+3. **Traces.** For sim_NCTC74 seed 1: the five worst and five randomly chosen five-edge paths, listing per read its index, contig,
+   strand, start, end and length; per edge its label (*a*, *b*), pool key, span and support; the composed label recomputed by
+   hand in exact fractions (not with `ovlib.compose`); and the anchored truth.
+4. **Synthetic check of the conventions.** Five reads with known coordinates on a random genome, both strands: every pairwise
+   label is derived by brute force from the coordinates (matching each base to its genome position), and composition along
+   every path is compared with the direct label, exactly.
+5. **Parity in error-free triangles.** The error-free D1 "3-true" triangles with a strand-parity failure (up to 18 per run) are
+   listed with the key orientation of each edge and the reads' true strands.
+Interpretation of the D3 results stays withheld until this audit is reviewed.
