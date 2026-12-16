@@ -137,3 +137,39 @@ Q2 uses their 8 mutually exclusive combinations.
 - **Copy number (§4, descriptive).** For non-overlapping false keys with MAXY ≥ 20, the matched *y*-mer is taken from the lower
   read at the cell behind `A_top`. Its exact occurrences in the reference are counted on both strands and classed as 0, 1, 2 or
   ≥ 3. Keys with MAXY < 20 are left out, because chance hits occur at that length, and their number is reported.
+
+## Amendment S6 (16 Dec 2026, after the results; written before any S6 number)
+
+A bounded analysis that explains the gap between the stratified Q2 (B median 0.73) and the model ΔAUC (+0.006). It is
+descriptive and has no pass/fail rule. No retrieval change, no new feature, no A+B, no bin search, no tuning.
+
+**Scope.**
+- Population P1, θ ≥ 0.2, all four cohorts; NCTC is primary.
+- Features are recomputed with `sep_features.py`'s functions. A run is used only if its key counts and its S5 baseline AUC
+  reproduce the committed `separation_*.csv`.
+
+**Models.** All use the S5 procedure unchanged:
+- the same read-disjoint folds (seed 20261216 + run seed; grouping unit = read);
+- training-fold standardisation;
+- L2 logistic regression, C = 1.
+
+The models, each on two key sets (all judged keys, and the keys where B is defined):
+1. each of the six existing fields alone;
+2. all six with one field left out (six models);
+3. all six;
+4. all six + `B_cov`;
+5. all six + `B_end`.
+
+Items 4 and 5 use only the B-defined key set.
+
+**Reported per model:**
+- the AUC of the pooled test predictions;
+- the share of false keys whose predicted score lies below the true keys' 10th percentile, on the pooled test predictions. This
+  addresses saturation: a gain at a retrieval-like operating point that global AUC can hide.
+
+**Finer strata.** Fixed now, with S4's minimum of 10 keys per class:
+- **Bins**, used for both the matching-mask count and the agreeing-mask count: each value 1–16 on its own, then 17–20, 21–24,
+  25–32, 33–40, 41–48, 49–64, 65–80, 81–96, 97–128, 129–192, 193–256 and > 256.
+- The Q2 stratified AUC of `B_cov` and `B_end` is recomputed with these bins in place of the coarse ones, with MAXY and the C3
+  combination as before.
+- The share of false keys in estimable strata is reported. A run below 50% is not estimable, as in S4.

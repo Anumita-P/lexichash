@@ -86,3 +86,17 @@ In the margin (P2), A points the **opposite** way.
 - A_top's Q1 AUC is 0.662 against two-copy keys (17 estimable sets) and 0.778 against ≥ 3-copy keys. This is consistent with the
   two-copy limitation.
 - The count is of the 20–32-mer, not of the whole repeat.
+
+## Addendum 1 (16 Dec 2026, decision after review)
+
+- **A is closed** as a candidate direction. Its negative result and the copy-number analysis are kept as explanatory findings.
+- **B continues** as the leading direction, as a constrained feasibility investigation. It is not yet algorithm development or a
+  claimed contribution. No B-based retrieval is designed or implemented yet.
+- **To carry forward:** the fixed diagnostic rule says B is worth algorithmic development, but the measured evidence does not yet
+  show that B is worth the computational cost of using it in retrieval. In particular:
+  - B rejects 23.0% of **all** NCTC false keys (median set). The 39.6% figure is over B-defined false keys only.
+  - ΔAUC over the full existing model is +0.006.
+  - B is weak against overlaps below θ.
+  - Its cost under T = 5n is not established.
+- **Next:** one bounded analysis of where the 0.943 baseline comes from (plan Amendment S6). After it, the question is whether B
+  has enough independent value to justify studying its collection cost.
