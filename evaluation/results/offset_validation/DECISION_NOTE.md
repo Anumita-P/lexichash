@@ -19,6 +19,8 @@ Criteria fixed in `evaluation/PLAN_edge_truth_and_retrieval.md` (Amendment A4) b
 
 ## Outcome: 1, repeat-aware candidate retrieval
 
+*[Qualified: Addendum 1, 16 Dec 2026 (end of file) — the best-supported direction, not an established contribution.]*
+
 C1 and C2 are met, so under the rules fixed beforehand the central contribution is **retrieval that keeps false pairs out of the
 global budget**. The graph or uncertainty-propagation direction is closed: drift on correct edges stays within one cluster gap.
 
@@ -42,3 +44,26 @@ What the evidence establishes, and what it does not:
 This diagnostic line stops here, as agreed. The next phase is algorithmic alternatives and literature novelty for repeat-aware
 candidate retrieval under a global budget. No change to retrieval, scoring or thresholds has been made or is authorised by this
 note.
+
+## Addendum 1 (16 Dec 2026, after review)
+
+- **Status of the outcome.** This cycle establishes that candidate-budget waste is a substantial problem. It does not establish
+  that a practical repeat-aware retrieval method is feasible. Repeat-aware retrieval is the **best-supported research direction**
+  from this cycle, not the established contribution; the task now is to find a credible way to close the gap between the oracle
+  and the actual retrieval system.
+- **C3 is the decisive negative result.** The existing key-level signals do not contain enough information, so the next phase
+  does not combine them into heuristics. The question is whether sequence evidence that sketch construction discards or compresses
+  can separate genuine shared neighbourhoods from repeat-induced matches.
+- **Narrative qualifications to keep:**
+  - a false pair is not necessarily repeat-induced; pairs that overlap below θ = 0.2 are not attributed to repeats;
+  - the oracle is an upper bound with reference access, not an achievable method;
+  - for *E. coli*, the comparison against the pool as written is the relevant one; the frozen-rule gain reflects tie order, and
+    organism and platform are confounded, so it is not a controlled technology comparison.
+- **Benchmark validity is a separate limitation.** The benchmark is not changed retrospectively; any revised evaluation reports
+  both the original SJS-compatible metric and a strand-complete reference-based metric.
+- **Requirements for any candidate method:**
+  - new information beyond the existing signals;
+  - efficiency under the global budget T = αn;
+  - robustness to repeats (no budget spent on unrelated copies);
+  - improved actual candidate recall, validated independently of the oracle.
+- No experiments until the algorithmic literature has been reviewed and a genuinely new candidate identified.
