@@ -1272,3 +1272,11 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
 - Decision under the pre-set rules: C1 and C2 met, C3 not met (diagnostic), graph-drift criterion not met → outcome 1,
   repeat-aware candidate retrieval; the diagnostic line stops.
 - `literature/assumptions_log.md`: three confirmed rows added (see there).
+
+## After the decision note (16 Dec 2026)
+
+- `evaluation/results/offset_validation/DECISION_NOTE.md`: pointer "*[Qualified: Addendum 1 …]*" under the outcome heading and a
+  dated Addendum 1. Why: review — repeat-aware retrieval is the best-supported direction, not an established contribution;
+  qualifications, the benchmark-validity limitation and the four requirements recorded.
+- New `literature/PLAN_reading_repeat_aware_retrieval.md` (proposed, not approved): Tier 1 of seven papers, conditional Tier 2
+  of four, extraction template, deliverable. DOIs checked against Crossref records; nothing read yet.
