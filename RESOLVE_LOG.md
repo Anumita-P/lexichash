@@ -1342,3 +1342,13 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   - §2: Fagin et al. 2003, a focused read of the assumptions;
   - §3: synthesis.
 - Why: the review of 17 Dec. Both DOIs were checked through Crossref.
+
+## Literature phase closed; prefix-filter volume precommitted (17 Dec 2026)
+
+- `literature/topk_join_reading_log.md`: Addendum 1, with pointers at three places.
+  - The Fagin conclusion is narrowed: instance optimality relative to TA, within the per-mask sorted-list model, against
+    no-wild-guess algorithms. "Gains can only come from (a) or (b)" is withdrawn.
+  - The avoided-volume wording is fixed: a collision is avoided when its token is outside **either** prefix.
+  - The doubled overlap is marked as a superset score only.
+  - The literature phase is closed.
+- New `evaluation/PLAN_prefix_filter_volume.md`, committed before any number. Why: the review of 17 Dec.

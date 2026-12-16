@@ -91,7 +91,7 @@ authors and year match).
 - **The bound barely moves.** The overlap bound |*x*| − *p* + 1 falls below *s_k* = 7 only at *p* ≥ 494. Every record must
   probe 494 of its 500 tokens, so the dynamic threshold gives almost no pruning. The positional and suffix filters require
   ≥ 7 shared tokens among the remaining ones, which almost every collision can meet.
-- **One part is not ruled out.** Under rare-first ordering, the tokens a record does *not* probe are its *most frequent*
+- **One part is not ruled out.** *[Wording corrected: Addendum 1, item 2.]* Under rare-first ordering, the tokens a record does *not* probe are its *most frequent*
   buckets. Collision volume is dominated by large buckets, so skipping each record's last *s_k* − 1 tokens could remove more
   volume than the token count suggests. **How much is not known**: it would need the share of V(14) that falls only in tokens
   outside both records' prefixes. That is an open, measurable quantity, not a result.
@@ -149,7 +149,7 @@ checked through Crossref.
    Instance optimality says no no-wild-guess algorithm over the same lists beats TA by more than that factor, a weak statement
    at this size. The cost model also ignores internal computation, and enumerating a bucket's pairs *is* our cost.
 
-**What it establishes for us (Derived).**
+**What it establishes for us (Derived).** *[Corrected: Addendum 1, item 1.]*
 - Within the access model "per-mask lists of pairs sorted by *y*", no correct algorithm that only examines pairs it has already
   seen can beat TA by more than about *m*.
 - So any real gain has to come from **outside** that model:
@@ -179,7 +179,26 @@ checked through Crossref.
   - For `expdecay` it gives a valid stopping rule, near depth 15 for the default setting.
   - Its optimality only covers algorithms that never guess.
 
-**Open question that follows (not a plan).** The two readings point to the same boundary. An exact method can only beat
+**Open question that follows (not a plan).** *[Corrected: Addendum 1, items 1–2.]* The two readings point to the same boundary. An exact method can only beat
 enumeration by (a) proposing candidates outside the per-mask sorted lists, or (b) exploiting bucket skew, as in Xiao's
 rare-first ordering. The size of (b) is one measurable quantity: the share of V(14) that lies in tokens outside both records'
 prefixes at *s_B*.
+
+## Addendum 1 (17 Dec 2026, after review)
+
+1. **The Fagin conclusion is narrowed.**
+   - What is retained: TA's instance optimality (Thm 6.1) bounds an algorithm's access cost relative to TA, within the model of
+     per-mask lists of pairs sorted by *y*, and only against algorithms that make no wild guesses. With *m* = 500 the factor is at
+     least 500.
+   - It does **not** establish that an exact algorithm cannot substantially outperform enumeration.
+   - It does **not** establish that every improvement must come from bucket skew or from wild guesses.
+   - §2's "So any real gain has to come from outside that model" and §3's "can only beat enumeration by (a) … or (b)" are
+     withdrawn. They are replaced by: these are two routes the readings identify, not an exhaustive list.
+   - What also stands: for the flat count, TA's certificate in this model requires every list to pass depth 14.
+2. **The skipped-volume wording is corrected.** Prefix filtering enumerates a collision only when the shared token lies in the
+   prefixes of **both** records. The volume avoided is therefore the collisions whose token lies outside the prefix of **either**
+   record, not "outside both". The quantity is measured under `evaluation/PLAN_prefix_filter_volume.md`.
+3. **The doubled-set overlap only bounds our score.** It lies between *S* and 2*S*, which justifies it as a superset filter at a
+   fixed threshold and nothing more. Its candidate count, and any ranking by it, must be evaluated separately from the strand-OR
+   score.
+4. **Status.** The literature phase is closed with this log, as amended.
