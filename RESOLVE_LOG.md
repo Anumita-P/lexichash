@@ -1352,3 +1352,11 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   - The doubled overlap is marked as a superset score only.
   - The literature phase is closed.
 - New `evaluation/PLAN_prefix_filter_volume.md`, committed before any number. Why: the review of 17 Dec.
+
+## Prefix-filter volume measurement (17 Dec 2026)
+
+- New `evaluation/offset_validation/prefix_volume.py`, `prefix_volume_{cohort}.csv` and `PREFIX_VOLUME.md`, under the precommitted
+  `PLAN_prefix_filter_volume.md`. All checks pass in 249 runs.
+- Result (upper bound): rare-first prefix filtering removes a median 14% of depth-14 volume on NCTC and 25% on *P. falciparum*.
+  That leaves 8.5× and 85× MAXY's volume.
+- No join implemented; no LexicHash change.
