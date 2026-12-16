@@ -28,6 +28,7 @@ never overwritten.
 | 16 Dec 2026 | False pairs (θ < 0.2) take 24.4% of the NCTC 5n budget (57% in *P. falciparum*); an oracle that removes them raises pair recall by a median 18.7% (13.2 pp) | Stage 2, frozen definitions | `STAGE2_RETRIEVAL.md` |
 | 16 Dec 2026 | LexicHash's own key data (offset clusters, majority, padding) flags false-pair keys barely more often than true ones (NCTC 5.3% vs 3.2%) | Stage 2, C3 | `STAGE2_RETRIEVAL.md` |
 | 16 Dec 2026 | About a quarter (26.3%) of reference-true NCTC pool pairs are opposite-strand pairs absent from the SJS truth | Stage 2 benchmark comparison | `STAGE2_RETRIEVAL.md` |
+| 16 Dec 2026 | Within the 5n pool, the matching-mask count separates false from true keys (NCTC CV AUC 0.936 alone, rejecting 80% of false keys at a 10% true-key loss); with it in the model, B adds +0.006 AUC and +1.5 pp rejection | S6, 249 runs, read-disjoint CV | `SEPARATION.md` Addendum 2 |
 
 ## Hypotheses (not tested)
 

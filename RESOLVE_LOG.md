@@ -1312,3 +1312,13 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   `SEPARATION.md`.
 - `literature/assumptions_log.md`: four hypothesis rows updated with these results.
 - No retrieval, scoring or threshold changed; no method designed.
+
+## Baseline decomposition, Amendment S6 (16 Dec 2026)
+
+- `SEPARATION.md`: Addendum 1 (decision: A closed, B continues as a feasibility question) and Addendum 2 (S6 results), plus a
+  pointer before "What qualifies the B verdict". `PLAN_feature_separation.md`: Amendment S6, committed (`41e7256`) before any S6
+  number.
+- New `evaluation/offset_validation/sep_baseline.py`, `summarise_baseline.py` and `sep_baseline_{nctc,sim,ecoli,malaria}.csv`.
+  All 249 runs reproduce S5.
+- Finding: the 0.943 baseline is the matching-mask count; B adds +0.006 AUC over it. `assumptions_log.md`: one confirmed row.
+- No retrieval, scoring or threshold changed.
