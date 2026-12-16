@@ -1301,3 +1301,14 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   A nor B, made a feature-separation analysis the next action, and narrowed two statements. The synthesis text is otherwise
   unchanged.
 - New `evaluation/PLAN_feature_separation.md` (proposed, not approved), committed before any number. No code and no computation.
+
+## Feature-separation analysis (16 Dec 2026)
+
+- `evaluation/PLAN_feature_separation.md`: status line and Amendments S1–S5, committed (`5775147`) before any number. Why: the review
+  approved the plan after clarification.
+- New `evaluation/offset_validation/sep_features.py` and `summarise_separation.py`. New results: `SEPARATION.md`,
+  `separation_{nctc,sim,ecoli,malaria}.csv`, `separation/strata_*.csv.gz`. All runs passed the consistency checks.
+- Under the fixed rules: A is a negative result; B is "worth algorithmic development", with five measured qualifications in
+  `SEPARATION.md`.
+- `literature/assumptions_log.md`: four hypothesis rows updated with these results.
+- No retrieval, scoring or threshold changed; no method designed.
