@@ -457,3 +457,67 @@ Preprint [Xiao et al. 2016](https://doi.org/10.1101/089250) v1; published versio
 - **Novelty boundary.** Long, sparse, reference-unique seeds are mapquik's. For read-to-read retrieval at CLR error, the
   sensitivity argument above rules the idea out, unless the neighbourhood evidence tolerates missing picks, which mapquik's exact
   consecutive matching does not.
+
+## 7. Strobemers (Sahlin 2021)
+
+[Sahlin 2021](https://doi.org/10.1101/gr.275648.121), *Genome Research* 31(11):2080–2094.
+
+**How it was read.** [text], the whole main text, from PubMed Central PMC8559714 through the PubMed connector. Tables 1–2 are images,
+and the supplement (Notes A–B, Figures S1–S4, Tables S1–S3) was not read. This is the full read that R1 asked for. It agrees with
+the 7 Dec seed-paper notes and adds the read-to-genome correctness result (963 against 959 reads).
+
+### 7.1 Formulation [text]
+- **The seed.** A strobemer (n, ℓ, w_min, w_max) is *n* strobes of length ℓ.
+  - The first strobe sits at a fixed position *i*. Strobe *j* is chosen from the window [i + w_min + (j − 2)w_max, i + (j − 1)w_max].
+  - One strobemer is extracted per position, like k-mers.
+- **Three ways to choose the strobes.**
+  - *Minstrobes*: each later strobe is the minimizer of its own window.
+  - *Randstrobes*: strobe *j* minimises h(m₁ ⊕ … ⊕ m_{j−1} ⊕ m′), implemented as ((t₁ + … + t′) & q) with a 16-bit mask.
+  - *Hybridstrobes*: the previous strobe's hash mod x = 3 picks one of three sub-windows, then the minimizer inside it.
+- **Stored hash.** h(m₁)/2 + h(m₂)/3 for order 2, and h(m₁)/3 + h(m₂)/4 + h(m₃)/5 for order 3; asymmetric, so permuted strobes differ.
+
+### 7.2 Repeats and uniqueness [text]
+- **The simulations exclude false matches by design.** They "only measure the raw ability to identify correct matches".
+- **Uniqueness on human chromosomes 1–3** (Figure 2): strobemers are more unique than k-mers of the same extracted length for
+  k ≥ 24, and order 3 is the most unique. The paper attributes this to the larger span. At k = 18 the strobemers are too short
+  to be reasonably unique.
+- **Read-to-read on ONT *E. coli*** (17% median error): correctness is the share of a NAM's span that lies inside the true
+  overlap, from minimap2 read-to-genome placements.
+  - With randstrobes (3, 10, 11, 100), 895 of 1,000 reads have correctness 1.0, against 759 with 30-mers.
+  - Read-to-genome: 963 against 959.
+  - The coverage measures count only the longest colinear chain, "to avoid overestimating coverage … owing to … repetitive
+    regions".
+- **Subsampling.** The advantage over k-mers shrinks as subsampling gets sparser (w = 10 to 20, Supplemental Table S1, not read).
+
+### 7.3 Template items
+- **Evidence beyond one shared seed:** each seed links strobes across a span of up to (n − 1)w_max + ℓ, about 100–200 bp in the
+  experiments, tolerating indels between strobes.
+- **Cost:** randstrobes are 1.5–2.5 times slower to build than k-mers in C++. StrobeMap uses about 6 times MUMmer's peak memory.
+  It is per-query matching with no budget.
+- **Evidence:**
+  - SIM-R: 10,000 nt random strings at μ = 0.01, 0.05, 0.1, with equal substitutions, insertions and deletions, 1,000 replicates;
+  - human uniqueness (Figure 2);
+  - ONT cDNA against SIRVs, ONT *E. coli* to genome and read-to-read, and two *E. coli* genomes against MUMmer.
+- **Against the four requirements:**
+  - new information: span and indel-tolerant linking;
+  - efficiency: no budget;
+  - repeat robustness: only through larger span (uniqueness), not evaluated on repeat-induced pairs;
+  - independent validation: the read-to-read correctness is the one measure of wrong-location matches, and randstrobes improve it.
+
+### 7.4 For LexicHash (R3 classes)
+- **Derived: span helps against short repeats only.** A linked seed spanning *W* bp is unique where the genome has no repeat
+  longer than about *W*, so it removes matches inside short repeats and low-complexity sequence. A pair of reads sharing a 3 kb
+  repeat copy shares strobemers inside it as readily as k-mers. Our false pairs could come from either kind:
+  - Stage 1 shows they are mostly **non-overlapping** pairs;
+  - the NCTC assemblies have their longest exact repeats at 1.5–13.3 kb;
+  - how the repeated 32-mers split between short and long repeats was **not measured**.
+- **Ours: information LexicHash loses, of this kind.** Each mask's evidence is a contiguous shared prefix of at most 32 bases, so a
+  single match carries no span. Span beyond 32 bp enters only through several masks agreeing on one offset (offset clusters), which
+  is an across-mask version of linking.
+- **Direct transfer / engineering adaptation.**
+  - A strobe-style mask (two linked parts) was considered in batch 31 and expected to fail under independent errors
+    (`evaluation/PLAN_batch31.md` §0).
+  - For repeat robustness, the relevant transfer would be span, and LexicHash already gets span from offset agreement across
+    masks. So this is adaptation at most.
+- **Novelty boundary.** Linked seeds and their uniqueness gain are Sahlin's, as are mapquik's k-min-mers for exact neighbourhoods.
+  Nothing here separates long shared repeats from overlaps.
