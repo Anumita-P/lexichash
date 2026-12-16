@@ -521,3 +521,77 @@ the 7 Dec seed-paper notes and adds the read-to-genome correctness result (963 a
     masks. So this is adaptation at most.
 - **Novelty boundary.** Linked seeds and their uniqueness gain are Sahlin's, as are mapquik's k-min-mers for exact neighbourhoods.
   Nothing here separates long shared repeats from overlaps.
+
+## Tier 2 decision
+
+Tier 1 leaves one gap that the log names: **none of the seven papers selects candidates by frequency inside a bucketed retrieval
+step under a budget.**
+- DALIGNER, BELLA and minimap2 drop frequent k-mers before matching. SJS re-weights after all pairs are compared. MECAT caps per
+  read.
+- Tier 2 item 8 (Shasta) is tied to exactly this, so it was read.
+- Items 9–11 are not tied to any gap the log names, so they were **not read**:
+  - minimizer-space de Bruijn graphs: no graph representation is needed;
+  - BLEND: window evidence in one key is covered by strobemers and mapquik;
+  - consistent weighted sampling: no weighting design is being made.
+
+## 8. Shasta (Shafin et al. 2020)
+
+[Shafin et al. 2020](https://doi.org/10.1038/s41587-020-0503-6) (not read in full), *Nature Biotechnology* 38:1044–1053.
+
+**How it was read.** [text] from PubMed Central PMC7483855 through the PubMed connector.
+- The Methods sections that concern candidates were read in full: run-length encoding, markers, marker alignments, finding
+  overlapping reads, the read graph, and the start of the marker graph.
+- The rest (human assembly benchmarks, polishing) was searched for anything on repeats or candidate finding but not read line by
+  line. It reports **no evaluation of the candidate-finding step itself**; results are assembly-level.
+
+### 8.1 Formulation [text]
+- **Markers.** Reads are run-length encoded. A random tenth of RLE 10-mers, closed under reverse complement, are the markers, and a
+  read becomes its sequence of marker occurrences.
+- **Features.** Runs of *m* = 4 consecutive markers, spanning about 52 raw bases.
+- **LowHash.** In each of 10 iterations, every feature hash below a threshold (`hashFraction` = 0.01) puts the oriented read into
+  that bucket. This is an index of low-hash features, which removes MinHash's bias against reads of very different lengths.
+- **Two repeat rules at retrieval** (quoted in substance).
+  - `maxBucketSize` = 10: "Buckets with more than this number of items are ignored", to "mitigate the effect of common repeats,
+    which can result in buckets containing large numbers of unrelated oriented reads".
+  - `minFrequency` = 2: a pair must be found in at least two iterations.
+- **After alignment.** Marker k-mers occurring more than 10 times in either read are left out of the marker alignment. The read
+  graph keeps only each read's *k* = 6 best alignments (k-nearest neighbours), because the full graph "suffers from high
+  connectivity in repeat regions". Long repeats (segmental duplications) still cause wrong edges, which "the current Shasta
+  implementation does not attempt to remove".
+
+### 8.2 For LexicHash (R3 classes)
+- **Direct transfer.** The rules map one-to-one:
+  - `maxBucketSize` corresponds to skipping LexicHash prefix-tree nodes with more than a fixed number of reads at a given depth,
+    the node-size quantity of §1.4 and §4.4;
+  - `minFrequency` corresponds to requiring at least two masks;
+  - the k-nearest-neighbour read graph is a per-read cap (as in MECAT, §3.4).
+- **Novelty boundary.** A hard bucket-size cap during retrieval is published (Shasta), as a heuristic with a fixed value, no
+  model and no evaluation of what it discards. A LexicHash version of it is transfer. It would be new only with a rule derived
+  from the budget, together with a guarantee on what it keeps, which Shasta does not attempt.
+
+## 9. Forward citations of LexicHash (citation-graph step)
+
+- **How it was searched.** Semantic Scholar's API, through the fetch tool. OpenAlex refused the request from code, and the PubMed
+  connector has no cited-by link. Semantic Scholar reports 10 citing records and listed 9.
+- **Relevant:**
+  - [Shen et al. 2025](https://doi.org/10.1038/s41587-025-02812-8), LexicMap, read in full below;
+  - multi-context seeds for read mapping, [2024 preprint](https://doi.org/10.1101/2024.10.29.620855) (not read in full);
+  - random subsequence sketching, [2025 preprint](https://doi.org/10.1101/2025.02.05.636706) (not read in full);
+  - a 2026 review of hash functions in sequence analysis, [Genome Research](https://doi.org/10.1101/gr.281453.125) (not read in
+    full).
+- The other five are unrelated (two outside biology) or are general k-mer surveys.
+
+### 9.1 LexicMap (Shen et al. 2025)
+**How it was read.** [text], main text and Methods in full, from PubMed Central PMC13461342; the supplement was not read.
+- **What it does** [text]. It reimplements LexicHash and uses 20,000 31-mer "probes" (LexicHash's masks) to choose seeds per
+  genome. The probes are built so that every 7-bp prefix occurs, and seed deserts longer than 100 bp are filled with seeds about
+  50 bp apart.
+  - Queries match seeds by shared prefix *or suffix* of ≥ 15 bp. Anchors are chained with a minimap2-style function weighting
+    0.1·l², then pseudo-aligned and aligned with WFA.
+  - It aligns queries of ≥ 250 bp against up to 2.34 million prokaryotic genomes.
+- **Repeats** [text]. Low-complexity k-mers are discarded with DUST (score 50). "All possible matches, including multiple copies of
+  genes in a genome, are returned": repeats are wanted, not filtered.
+- **There is no candidate budget and no read-to-read setting.**
+- **For LexicHash.** LexicMap shows that positional chaining of LexicHash-style variable-length anchors works for alignment, and that
+  suffix matching recovers matches broken inside the prefix. For our question it is an **engineering precedent**, not a competitor:
+  it does no frequency- or repeat-aware selection, and no global budget.
