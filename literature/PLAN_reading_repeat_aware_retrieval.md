@@ -1,7 +1,7 @@
 # Reading plan: repeat-aware candidate retrieval under a global budget (16 Dec 2026)
 
-**Status: proposed, not approved. Nothing below has been read for this plan.** No experiment and no design follows from it
-until the reading is reviewed.
+**Status: approved 16 Dec 2026 with the amendments at the end of this file, which override the text above where they differ.**
+Reading may start. No implementation, design or experiment is authorised.
 
 ## The question the reading must answer
 
@@ -98,3 +98,44 @@ You choose among them before anything is built. "None is credible" remains a per
 - **The Tier 1 list.** Seven papers. Drop or add before reading starts. The default is these seven, in this order.
 - **Tier 2.** Read only when Tier 1 leaves a gap that the log names, or read all four. The default is conditional.
 - **Scope.** Assembly-graph repeat resolution is excluded by default. Including it would widen the question beyond the budget.
+
+## Amendments (16 Dec 2026, written before any reading for this plan)
+
+**R1. Strobemers checked: they stay in Tier 1.** Sahlin 2021 was read earlier, in the seed-paper pass of 7 Dec ("Seed Papers for
+LexicHash", a claude.ai artifact; it is not in this repository).
+- That pass read the PMC open-access text through a page reader, which is an account, not the typeset paper. Tables 1–2 and the
+  supplement were not seen, and the reading was aimed at error types and indels, not at repeats or candidate retrieval.
+- By the rule in the review, that is not a full read, so the paper is read again in full. The earlier notes are a starting point,
+  and any disagreement with them is recorded.
+- The same check for SJS: the earlier page was cut at about 100,000 of 135,000 characters, and its figures were not seen. It stays
+  first in Tier 1.
+
+**R2. SJS gets five explicit questions** in addition to the template:
+1. What exactly is the spectral representation, and how does it change the similarity estimator?
+2. How does it handle high-frequency k-mers and repeated sequence?
+3. Does it change candidate generation, similarity estimation, or both? A method that only re-scores pairs after retrieval does
+   not by itself address the candidate-budget problem.
+4. Does its repeat robustness depend on assumptions about the k-mer frequency distribution, and which?
+5. Which parts of the method are responsible for the reported improvement, and what evidence in the paper separates them?
+
+**R3. A more demanding novelty test.** Template item 7 adds: *could the contribution be obtained simply by applying this paper's
+method to LexicHash's output, without a new algorithmic insight?* Every idea in the synthesis is classed as one of:
+- **direct transfer**: the paper's method applied as is;
+- **engineering adaptation**: the method fitted to masks, prefix matching or the budget, with no new insight;
+- **genuinely new algorithmic contribution**: something the paper does not provide and cannot be read off it.
+
+Only the third is a candidate contribution. A combination of known techniques is classed as transfer or adaptation unless the
+combination itself needs a new idea, which must then be stated.
+
+**R4. The four requirements are not a scoring system.** They structure the comparison and are not summed or used to discard. A
+paper that offers a new source of information with no demonstrated way to meet T = αn is recorded as such: it is a finding, not
+a rejection.
+
+**R5. What the reading must produce.** The primary deliverable of the synthesis is a defensible account of three things:
+- what information LexicHash loses;
+- what existing methods already recover;
+- whether anything genuinely new remains.
+
+The "at most three candidate directions" follow from that account, and there may be none.
+
+Tier 1 order, conditional Tier 2, scope and deliverables are unchanged.
