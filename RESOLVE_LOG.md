@@ -1322,3 +1322,14 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   All 249 runs reproduce S5.
 - Finding: the 0.943 baseline is the matching-mask count; B adds +0.006 AUC over it. `assumptions_log.md`: one confirmed row.
 - No retrieval, scoring or threshold changed.
+
+## Count-based retrieval measurement (16 Dec 2026)
+
+- New `evaluation/PLAN_count_retrieval.md`, committed (`34ffe1f`) before any number. It makes three changes to the review's spec:
+  - `count_ge` at t = 14 is the matching-mask count, so the four rankings are three plus reported variants;
+  - `expdecay` uses the code default, with the leave-one-out choice beside it;
+  - the budget is in keys and recall is in pairs, as in Stage 2.
+- New `evaluation/offset_validation/count_retrieval.py`, `summarise_count_retrieval.py`, `count_retrieval_{cohort}.csv` and
+  `COUNT_RETRIEVAL.md`. All checks pass.
+- `assumptions_log.md`: one confirmed row.
+- No retrieval, scoring or threshold changed in LexicHash; no reruns.

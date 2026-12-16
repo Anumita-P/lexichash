@@ -29,6 +29,7 @@ never overwritten.
 | 16 Dec 2026 | LexicHash's own key data (offset clusters, majority, padding) flags false-pair keys barely more often than true ones (NCTC 5.3% vs 3.2%) | Stage 2, C3 | `STAGE2_RETRIEVAL.md` |
 | 16 Dec 2026 | About a quarter (26.3%) of reference-true NCTC pool pairs are opposite-strand pairs absent from the SJS truth | Stage 2 benchmark comparison | `STAGE2_RETRIEVAL.md` |
 | 16 Dec 2026 | Within the 5n pool, the matching-mask count separates false from true keys (NCTC CV AUC 0.936 alone, rejecting 80% of false keys at a 10% true-key loss); with it in the model, B adds +0.006 AUC and +1.5 pp rejection | S6, 249 runs, read-disjoint CV | `SEPARATION.md` Addendum 2 |
+| 16 Dec 2026 | Ranking the depth-14 universe by matching-mask count at the same 5n budget raises expected pair recall over MAXY by a median 9.3 pp on NCTC (36.3 pp on *P. falciparum*), at about 10× (108×) MAXY's collision volume; on HiFi and error-free data MAXY saturates at 32 and the gain is tie-breaking | Count-retrieval measurement, 249 runs | `COUNT_RETRIEVAL.md` |
 
 ## Hypotheses (not tested)
 
