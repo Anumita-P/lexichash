@@ -1333,3 +1333,12 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   `COUNT_RETRIEVAL.md`. All checks pass.
 - `assumptions_log.md`: one confirmed row.
 - No retrieval, scoring or threshold changed in LexicHash; no reruns.
+
+## Top-k join reading (17 Dec 2026)
+
+- New `literature/topk_join_reading_log.md`, a literature review that commits to no algorithm and no experiment:
+  - §0: the exact strand-OR score, and why it does not reduce to a standard overlap join (only bounded by one);
+  - §1: Xiao et al. 2009, read in full ([account]);
+  - §2: Fagin et al. 2003, a focused read of the assumptions;
+  - §3: synthesis.
+- Why: the review of 17 Dec. Both DOIs were checked through Crossref.
