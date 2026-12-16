@@ -194,3 +194,73 @@ uncertain are not used. The publisher's copy is paywalled, and OpenAlex lists no
 - **Novelty boundary.** Diagonal banding itself is DALIGNER's. A LexicHash contribution would have to use consistency **inside
   retrieval under the budget**, with positions available from the sketch, and separate shared repeats from overlaps, which band
   counts by themselves cannot.
+
+## 3. MECAT (Xiao et al. 2016 preprint; 2017 *Nature Methods*)
+
+Preprint [Xiao et al. 2016](https://doi.org/10.1101/089250) v1; published version [Xiao et al. 2017](https://doi.org/10.1038/nmeth.4432)
+(not read in full).
+
+**How it was read.**
+- [account] of the bioRxiv v1 full text (HTML) and of its PDF. In both, every equation (the expected number of matched k-mers and
+  the DDF itself) is an image, Tables 1–2 have no values, and Supplementary Note 2 (parameters) is absent.
+- The DDF and all parameters below therefore come from the authors' code [code]: `xiaochuanle/MECAT` (GitHub, shallow clone of
+  the default branch, 16 Dec 2026), `src/mecat2pw/pw_impl.cpp`, `pw_impl.h`, `pw_options.cpp`.
+- The *Nature Methods* version is paywalled and was not read.
+
+### 3.1 Formulation [code unless marked]
+- **Index and seeds.**
+  - Target reads are indexed by every 13-mer (`kmer_size = 13`) and split into segments of `ZV` = 2,000 bp.
+  - Query 13-mers are taken every `BC` = 10 bp (the paper's step *sl*).
+  - For each segment, a query 13-mer contributes at most one record (`seednum < km + 1`), so a k-mer repeated within one
+    segment counts once. The paper describes this as excluding k-mers matched more than once within a block [account].
+  - At most `SM` = 40 records are kept per segment.
+- **Distance difference factor (DDF).** For two matches *i*, *j* with query seed indices *s* (query position *s*·BC) and target
+  positions *t*, they support each other when both differences are positive and
+  |(t_j − t_i) / ((s_j − s_i) · BC) − 1| < `ddfs_cutoff`.
+  - The cutoff is **0.25** in the code (PacBio and Nanopore), against ε = 0.3 in the preprint [account].
+  - In words: the distance between the two matches in the target must equal their distance in the query within 25%. This is a
+    **relative** offset-consistency test, not a fixed band.
+- **Scoring** (`find_location`).
+  - Mutual scoring: every pair of matches in a segment pair that passes the DDF test adds one point to each match. The
+    highest-scoring match is the seed, with ties broken randomly [account].
+  - Extension: matches in neighbouring segments add points when they pass the DDF test against the seed. A neighbouring segment
+    with 80% of its matches passing is marked and skipped [account].
+  - A candidate is kept only if its score is at least 2·`min_kmer_match` + 2.
+- **Per-read budget.** The top `num_candidates` = 100 candidates per query read go on to gapped extension (`-n`, default 100).
+
+### 3.2 Repeats and frequency
+- Repeated k-mers are handled only **within a segment**, by counting one record per query k-mer, plus the 40-record cap.
+- The paper sets **no global frequency cutoff**, and argues that masking low-complexity sequence or ignoring repetitive k-mers
+  can lose true overlaps [account].
+- **Derived:** like DALIGNER's bands, the DDF test admits a shared repeat copy. Matches inside a common repeat keep their mutual
+  distances, so they score as consistently as a true overlap of the same length. The ranking against other candidates of the same
+  read is what keeps the budget, not repeat detection.
+
+### 3.3 Template items
+- **Evidence beyond one shared seed:** relative positional consistency (distance ratios) between pairs of matches, accumulated
+  from a seed across neighbouring segments.
+- **Cost:** O(N²) mutual scoring within one segment pair and O(N) extension, for N matches. The authors call the whole
+  "pseudo-linear" [account]. Memory is about a quarter of the read data (2-bit encoding).
+- **Evidence** [account]:
+  - Simulated *E. coli* 20×, yeast 20× and human chr1 5× with known positions. DALIGNER has the highest sensitivity but the
+    lowest precision (9.1% on human chr1); BLASR and MHAP have high precision and low sensitivity; MECAT is high on both but
+    below DALIGNER in sensitivity.
+  - Speed: on human, 7 times faster than MHAP-fast and 15 times faster than DALIGNER.
+  - No per-table numbers were readable.
+- **Against the four requirements:**
+  - new information: relative positional consistency;
+  - efficiency: a **per-read** top-100 budget, not a global one;
+  - repeat robustness: within-segment de-duplication only;
+  - independent validation: simulated truth, with precision reported.
+
+### 3.4 For LexicHash (R3 classes)
+- **Direct transfer.** DDF scoring needs many matched k-mers per pair with their positions. LexicHash has one pick per mask per
+  read, so a pair's matches number at most the masks that match it. A DDF-style mutual score over those matches is close to
+  what offset clustering already computes: an engineering variant (relative instead of absolute tolerance), not new.
+- **Ours.**
+  - MECAT's per-read top-*k* budget is a different allocation from LexicHash's global top-αn.
+  - The NCTC finding that false pairs crowd the global pool (Stage 2) raises a question: does a per-read cap redistribute the
+    budget away from reads whose matches are dominated by repeats? That is an allocation question, not a new signal.
+  - Per-read top-*k* is MECAT's (and minimap2's, via its chain cap); applying it to LexicHash would be transfer.
+- **Novelty boundary.** Relative-distance consistency and per-read top-*k* are both in MECAT. Neither separates a shared repeat
+  from an overlap.
