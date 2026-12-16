@@ -203,8 +203,8 @@ Preprint [Xiao et al. 2016](https://doi.org/10.1101/089250) v1; published versio
 **How it was read.**
 - [account] of the bioRxiv v1 full text (HTML) and of its PDF. In both, every equation (the expected number of matched k-mers and
   the DDF itself) is an image, Tables 1–2 have no values, and Supplementary Note 2 (parameters) is absent.
-- The DDF and all parameters below therefore come from the authors' code [code]: `xiaochuanle/MECAT` (GitHub, shallow clone of
-  the default branch, 16 Dec 2026), `src/mecat2pw/pw_impl.cpp`, `pw_impl.h`, `pw_options.cpp`.
+- The DDF and all parameters below therefore come from the authors' code [code]: `xiaochuanle/MECAT` (GitHub, commit `db0a7e9`, 2019-02-26,
+  default branch), `src/mecat2pw/pw_impl.cpp`, `pw_impl.h`, `pw_options.cpp`.
 - The *Nature Methods* version is paywalled and was not read.
 
 ### 3.1 Formulation [code unless marked]
@@ -264,3 +264,81 @@ Preprint [Xiao et al. 2016](https://doi.org/10.1101/089250) v1; published versio
   - Per-read top-*k* is MECAT's (and minimap2's, via its chain cap); applying it to LexicHash would be transfer.
 - **Novelty boundary.** Relative-distance consistency and per-read top-*k* are both in MECAT. Neither separates a shared repeat
   from an overlap.
+
+## 4. BELLA (Guidi, Ellis, Rokhsar, Yelick, Buluç 2021)
+
+[Guidi et al. 2021](https://doi.org/10.1137/1.9781611976830.12), SIAM ACDA21; preprint [Guidi et al. 2018](https://doi.org/10.1101/464420).
+
+**How it was read.** [account] of the published ACDA21 version from the last author's page
+(`people.eecs.berkeley.edu/~aydin/bellasiamacda2021.pdf`), the whole paper.
+- Text extraction garbled symbols. The probability threshold behind *l* and *u*, the threshold *n* and the exponent of Eq. 4.10
+  were not readable with certainty, and they are not quoted as exact.
+- The bioRxiv PDF that OpenAlex lists returned a client error.
+
+### 4.1 Formulation [account]
+- **Reliable k-mers (Sec. 4.2).** A k-mer from a unique genomic region is observed intact *m* times at depth *d* with binomial
+  probability C(d, m)·(1 − e)^{km}·(1 − (1 − e)^k)^{d−m} (Eq. 4.3).
+  - The lower bound *l* is the smallest *m* at which the cumulative probability from *m* = 2 exceeds a user threshold. The upper
+    bound *u* is found the same way, summing down from *m* = *d*.
+  - K-mers with multiplicity outside [*l*, *u*] are discarded globally.
+- **Candidates by SpGEMM (Sec. 4.3).**
+  - *A* is a reads × reliable-k-mers matrix whose nonzeros hold positions. *AAᵀ* (lower triangle, batched) gives the candidate
+    pairs.
+  - A custom semiring stores, per pair, the count of shared k-mers and the positions of up to two of them. The overlap matrix is
+    over 99% sparse.
+- **Binning.**
+  - Each shared k-mer gives an overlap-length and orientation estimate. Estimates within β = 500 bp share a bin.
+  - Only the two bins with the most votes are kept, each with a representative k-mer, as the seeds for alignment.
+- **Adaptive threshold (Sec. 4.4).**
+  - The expected alignment score per base is ϕ = αp² − β(1 − p²), i.e. 2p² − 1 for α = β = 1. Pairs are kept above (1 − δ)ϕ·L,
+    with δ from a multiplicative Chernoff bound.
+  - For L = 2,000 and δ = 0.1 the stated tail probability is ≤ 5.30 × 10⁻⁷.
+  - Extension uses x-drop with x = 50.
+
+### 4.2 Repeats and frequency [account]
+- **Repeats are handled at the k-mer level, globally, by the upper bound *u*.**
+- The paper argues that discarding repeat k-mers loses little:
+  - if a read is longer than the repeat, its non-repetitive sequence still supports the true overlap;
+  - if it is shorter, the overlap is ambiguous and uninformative.
+- No measured effect of *u* on recall or precision is reported.
+- Syncmer sampling leaves the reliable range unchanged; minimizer sampling is left as future work.
+- **Derived, with our measurements.**
+  - The argument needs reads longer than the repeats. Our NCTC assemblies have longest exact repeats of 1.5–13.3 kb, against
+    read lengths of about 10 kb, and *P. falciparum* 23.7 kb (Stage 1 strata).
+  - So in some NCTC sets and in *P. falciparum* the premise fails for the longest repeats. There, a pair sharing only a repeat
+    has, after filtering, either nothing in common or, for repeat k-mers that stay under *u*, a repeat-induced candidate.
+  - The *u* bound removes only k-mers whose copy number pushes their multiplicity above the depth model. A two-copy repeat at depth
+    d has expected multiplicity about 2d(1 − e)^k, which can fall inside [*l*, *u*] when the threshold is loose.
+
+### 4.3 Template items
+- **Evidence beyond one shared seed:** a count of shared reliable k-mers, plus agreement of their implied overlap lengths
+  (binning at 500 bp). Consistency is used to choose the seed, not to reject the pair.
+- **Cost:** no formal bound. Column-wise SpGEMM is faster than all-pairs when *AAᵀ* is sparse. Runtime on *C. elegans* 40×:
+  9,042 s against DALIGNER's 22,798 s.
+- **Evidence:**
+  - simulated (PBSIM, 15% error): *P. aeruginosa*, *V. vulnificus* and *A. baumannii* at 30×, *C. elegans* 20×, with simulator
+    truth;
+  - real: *E. coli* 30×/100×, *E. coli* CCS 29×/290×, *C. elegans* 40×, with truth from minimap2 mapping;
+  - a true pair needs ≥ 2 kb of shared reference.
+  - F1 against minimap2: 89.9–93.5 vs 88.8–93.7 on synthetic data; on real data 84.2 vs 83.2 (*E. coli* sample), 68.0 vs 70.3
+    (*E. coli* 100×), 98.7 vs 81.9 (CCS), 74.6 vs 50.0 (*C. elegans* 40×). MHAP precision on *C. elegans* 20× is 6.41%.
+- **Against the four requirements:**
+  - new information: global k-mer multiplicity against a depth model;
+  - efficiency: no fixed budget (all candidates from *AAᵀ*, then aligned);
+  - repeat robustness: by removing high-multiplicity k-mers, valid only when reads are longer than the repeats;
+  - independent validation: simulated and mapping truth, F1 reported.
+
+### 4.4 For LexicHash (R3 classes)
+- **Engineering adaptation.**
+  - BELLA's bound is for a fixed *k*. In LexicHash a match is a shared prefix of variable length *y* (14–32) under one mask, and
+    the number of reads sharing it is the size of the prefix-tree node at depth *y*.
+  - A "reliable match" rule would compare that node size with the depth model's expected multiplicity for a unique region at
+    length *y*, about *d*(1 − e)^y per strand.
+  - Deriving the bound per length is new arithmetic, but the idea is BELLA's. The same node size is the quantity noted under
+    SJS (§1.4), which weights it softly where BELLA cuts it hard.
+- **Direct transfer:** BELLA's top-two binning per pair is close to LexicHash's offset clusters (500 bp gap, the same β), so it
+  adds nothing.
+- **Novelty boundary.** Frequency-based exclusion of repeat seeds, by threshold (BELLA, DALIGNER, minimap2) or weight (SJS,
+  Winnowmap, MHAP), is well covered. A LexicHash variant would be new only if it used frequency **during** the budgeted collection,
+  for example to stop expanding over-full nodes, with a guarantee about the true pairs it keeps. BELLA's guarantee is
+  probabilistic per k-mer and assumes reads longer than repeats, which our data violate for the longest repeats.
