@@ -399,3 +399,61 @@ Preprint [Xiao et al. 2016](https://doi.org/10.1101/089250) v1; published versio
     (`coordinate_map_and_lsh_log.md` 2.2–2.3).
 - **Novelty boundary.** OMH adds no information that LexicHash's positions and offsets do not already give. Its theory does not
   carry over to local overlaps without a new argument.
+
+## 6. mapquik (Ekim, Sahlin, Medvedev, Berger, Chikhi 2023)
+
+[Ekim et al. 2023](https://doi.org/10.1101/gr.277679.123), *Genome Research* 33(7):1188–1197.
+
+**How it was read.** [text], the whole main text, from PubMed Central PMC10538364 through the PubMed connector.
+- Tables 1–2 are images and were not visible; the numbers below are from the text.
+- The supplement (parameter study, Algorithms 2–4, identity sweep Figure S1) was not read.
+
+### 6.1 Formulation [text]
+- **(ℓ, δ)-minimizers.** An ℓ-mer is a minimizer if its strand-invariant hash is below δ·H. This is a property of the ℓ-mer alone,
+  so the selection does not depend on context.
+- **k-min-mers.** A sequence becomes the ordered list of its minimizers; a k-min-mer is *k* consecutive minimizers, hashed
+  invariantly to reversal.
+  - Defaults: k = 5, ℓ = 31, δ = 0.01, so a k-min-mer spans roughly k/δ ≈ 500 bp (derived from the density).
+- **Index.** Only k-min-mers that occur **exactly once in the reference** are kept: a second occurrence empties the entry.
+- **Matches.** Maximal runs of consecutive matching k-min-mers, found in one linear pass over the query.
+- **Pseudochaining.** Keep the matches colinear with the highest-scoring match: same relative strand, ordered reference starts,
+  and gap lengths on query and reference differing by less than *g*. This takes O(n) time, against O(n log n) for colinear
+  chaining. A read is placed at mapQ 60 if its pseudochain has score ≥ μ = 11 or length ≥ β = 4.
+
+### 6.2 Repeats and frequency [text]
+- **Repeat robustness comes from two things together:** a long, sparse seed whose span exceeds most repeats, and indexing only
+  seeds that are unique **in a reference**.
+  - Figure 1: read k-mers of length 10–100 have tens to thousands of reference matches; k-min-mers have one to tens. Querying
+    unique k-min-mers gives 1.05–1.30 candidate locations per read.
+- **Unmapped reads are mostly in centromeres and satellites:** 94.4% of the 58,004 simulated human reads not mapped at Q60.
+- **Stated limit.** Performance degrades markedly below 97% identity, and under 1% of reads map at Q60 below 93% identity, so it is
+  "not suitable for mapping PacBio CLR reads at all" and possibly not for Nanopore.
+
+### 6.3 Template items
+- **Evidence beyond one shared seed:** each seed is itself a neighbourhood (*k* consecutive minimizers in order). Colinearity
+  with a gap-length test is checked between seeds.
+- **Cost:** linear seeding and pseudochaining. Against minimap2, 37 times faster on human and 410 times on maize.
+- **Evidence:**
+  - simulated HiFi at 99% accuracy (human 10×, maize 30×), with mapeval truth (correct if true and mapped intervals overlap by
+    ≥ 10% of their union);
+  - real HG002 HiFi, concordant with minimap2 in 99.8% of Q60 reads.
+  - It is read-to-**reference** mapping, not read-to-read overlap.
+- **Against the four requirements:**
+  - new information: neighbourhood seeds and reference uniqueness;
+  - efficiency: per read, no global budget;
+  - repeat robustness: strong, but only with a reference and high identity;
+  - independent validation: simulated truth plus concordance.
+
+### 6.4 For LexicHash (R3 classes)
+- **Derived: the mechanism does not survive CLR error rates.** A k-min-mer match needs *k* consecutive ℓ-mers intact in both reads.
+  At about 10% error, as in NCTC, one 31-mer is intact with probability about 0.9³¹ ≈ 0.04 per read. Needing that for five
+  consecutive minimizers in both reads makes a match vanishingly rare, which matches the stated failure below 93% identity. Only
+  the *E. coli* HiFi sets are in mapquik's regime.
+- **Engineering adaptation.**
+  - "Unique in the reference" has no read-to-read counterpart without a reference. Its stand-in is frequency among the reads,
+    which is the BELLA and SJS quantity again (§1.4, §4.4).
+  - A LexicHash analogue of k-min-mers would tie several masks' picks that lie near each other on the read and agree in offset.
+    That is a compound seed, which the strobemers reading (§7) and the AND-amplification note (§5.4) also cover.
+- **Novelty boundary.** Long, sparse, reference-unique seeds are mapquik's. For read-to-read retrieval at CLR error, the
+  sensitivity argument above rules the idea out, unless the neighbourhood evidence tolerates missing picks, which mapquik's exact
+  consecutive matching does not.
