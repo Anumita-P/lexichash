@@ -71,7 +71,7 @@ throws away:
 - **(a) how many reads share that prefix**, which the tree counts but scoring ignores;
 - **(b) where the agreeing picks sit relative to the overlap that their offset implies.**
 
-Order and span add nothing beyond what offsets already carry. C3 showed that the offset fields themselves cannot separate false
+Order and span add nothing beyond what offsets already carry. *[Narrowed: Addendum 1, item 2.]* C3 showed that the offset fields themselves cannot separate false
 pairs.
 
 **What existing methods recover.**
@@ -84,7 +84,7 @@ pairs.
 - can be told apart only by copy number (a), and only when the copy number is high;
 - otherwise need graph context, which is out of scope.
 
-So (a) and (b) complement each other: (a) for high-copy repeats of any length, (b) for low-copy repeats shorter than the reads.
+So (a) and (b) complement each other: (a) for high-copy repeats of any length, (b) for low-copy repeats shorter than the reads. *[Status: Addendum 1, item 3.]*
 How NCTC's false pairs split between these cases is **not measured**; copy number was not recorded per repeat.
 
 **Whether anything genuinely new remains.** Nothing in the reading is new as it stands. Both open quantities are known ideas
@@ -116,3 +116,21 @@ separates false-pair keys from true ones at all. The same kind of C3 test answer
 
 Choosing between A, B and "none" is your decision. So is whether that separation test runs: it needs the stored Stage 2
 tables and is not authorized by the reading approval.
+
+## Addendum 1 (16 Dec 2026, after review)
+
+The text above is the literature-phase conclusion and is kept as written; this addendum records the decision and two
+qualifications.
+
+1. **Decision.**
+   - A is not selected as the contribution: its novelty and its power to separate are unestablished.
+   - B is not selected: its power to separate and its collection cost are unestablished.
+   - A+B is not selected: no combined algorithmic idea is established.
+   - **Neither** is the current position.
+   - Next action: a **feature-separation analysis** of A and B on the stored Stage 2 evidence, the same kind of test as C3. It is
+     not an experiment demonstrating a method. Algorithm design is deferred until its results are reviewed.
+2. **Order and span, narrowed.** The claim is that, in LexicHash's representation and for the long-repeat ambiguity described,
+   order and span give no independent way to tell copies of one repeat apart. It is not a general claim about what order or span
+   carry in other sketches or situations.
+3. **"Complementary" is an explanation, not a measurement.** That A covers high-copy repeats and B low-copy short ones is
+   Derived. How NCTC's false pairs split between those cases has not been measured. Any paper keeps this distinction.

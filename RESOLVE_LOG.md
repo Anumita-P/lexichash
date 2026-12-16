@@ -1293,3 +1293,11 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   new is identified as it stands.
 - `literature/assumptions_log.md`: the "repeats attract picks" row notes the Shasta analogue; three new open hypotheses.
 - No code, retrieval, scoring or threshold changed; no experiments.
+
+## After the synthesis review (16 Dec 2026)
+
+- `literature/repeat_aware_retrieval_synthesis.md`: pointers "*[Narrowed: Addendum 1, item 2.]*" after the order-and-span sentence
+  and "*[Status: Addendum 1, item 3.]*" after the complementarity sentence, plus a dated Addendum 1. Why: the review chose neither
+  A nor B, made a feature-separation analysis the next action, and narrowed two statements. The synthesis text is otherwise
+  unchanged.
+- New `evaluation/PLAN_feature_separation.md` (proposed, not approved), committed before any number. No code and no computation.
