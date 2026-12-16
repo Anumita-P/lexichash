@@ -1,6 +1,6 @@
 # Plan: feature-separation analysis for node frequency (A) and matched extent (B)
 
-**Status:** proposed 16 Dec 2026, not approved. It follows the decision in `literature/repeat_aware_retrieval_synthesis.md`,
+**Status:** proposed 16 Dec 2026; approved after clarification with Amendments S1–S5 (end of file), committed before any number. It follows the decision in `literature/repeat_aware_retrieval_synthesis.md`,
 Addendum 1.
 - It is a diagnostic in the sense of C3. It tests no method and changes no retrieval, scoring or threshold.
 - This file is committed **before any number is computed**. Changes after that go in dated addenda.
@@ -74,3 +74,66 @@ The other two truth thresholds and P2 are reported beside the primary result. Th
   `separation_{nctc,sim,ecoli,malaria}.csv`.
 - My estimate is under an hour of computing in the cloud workspace, where the stored outputs are, with no LexicHash reruns.
 - Copy-number counting adds a pass over 38 references.
+
+## Amendments S1–S5 (16 Dec 2026, after review, before any number)
+
+Scope, populations, questions and the thresholds in §5 are unchanged.
+
+**S1. Orientation.** Each feature is scored so that true keys are expected higher:
+- the scores are −`A_top`, −`A_med`, +`B_cov` and −`B_end`;
+- AUC = P(score of a true key > score of a false key) + ½ P(tie);
+- above 0.5 always means separation in the expected direction, and values below 0.5 are reported as they are.
+
+**S2. B's geometry.** This supersedes the §3 wording.
+- **Coordinates:** the lower read (smaller index), forward strand, 0-based, half-open.
+- **Cells:** one per (key, mask), as in Stage 2. A cell's block is [*s*, *s* + *y*) on the lower read, with reverse-strand
+  picks converted as in Stage 2 (*L* − pos − *y*).
+- **Agreeing cells:** the key's cells in its median-chosen cluster (Stage 2's rule). The offset is that cluster's median, in
+  Stage 2's units of 2*b*.
+- **Implied overlap *I*, clipped to both reads:**
+  - same strand: *d* = ((*L*lo − *L*hi) − offset) / 2 and *I* = [max(0, *d*), min(*L*lo, *L*hi + *d*));
+  - opposite strand: *D* = (offset + *L*lo + *L*hi − 2) / 2 and *I* = [max(0, *D* − *L*hi + 1), min(*L*lo, *D* + 1)).
+- **Span:** each block is clipped to *I*, and a block wholly outside *I* is dropped (counted). The span runs from the earliest
+  clipped block start to the latest clipped block end.
+- **Values:** `B_cov` = span / |*I*|, and `B_end` = max(first start − start of *I*, end of *I* − last end) / |*I*|. If no
+  block meets *I*, `B_cov` = 0 and `B_end` = 1.
+- **Undefined:** below 3 agreeing cells, or when |*I*| ≤ 0. The numbers of undefined true and false keys are reported per
+  matching-mask stratum and per agreeing-count stratum.
+
+**S3. C3 strata.** The three flags are exactly Stage 2's and can overlap:
+- ≥ 2 clusters of size ≥ 2;
+- no majority, i.e. the largest cluster holds ≤ half the key's masks;
+- padding only, i.e. a pool key with real-base MAXY below the cutoff.
+
+Q2 uses their 8 mutually exclusive combinations.
+
+**S4. Sparse strata.**
+- **Estimable stratum:** an AUC is computed only in a stratum with ≥ 10 true and ≥ 10 false keys. Otherwise the stratum is
+  "not estimable". Class counts are reported for every stratum.
+- **Run:** a run's AUC pools its estimable strata with true × false weights. It is not estimable if those strata hold < 50% of
+  its false keys.
+- **Set:** a set's value is the mean over its estimable seeds. A set with none fails the 30-of-38 count and is left out of the
+  median; the number is reported.
+- No stratum is merged after results are seen.
+- **Retrieval metric:** in each estimable Q1 stratum, *t* is the 10th percentile of the true keys' scores (NumPy, linear), and
+  keys strictly below *t* are rejected. The result is the false keys rejected over all false keys in estimable strata, weighted by
+  false keys. The realised loss of true keys is reported beside it, along with per-stratum values. This is a **diagnostic
+  threshold, not a proposed retrieval rule**.
+
+**S5. Cross-validation sensitivity.**
+- **Read-disjoint folds:** each read is assigned at random (fixed seed) to one of 5 folds. Test keys have both reads in fold *f*;
+  training keys have both reads outside it. Baseline and augmented models use the same folds and the same keys.
+- **Existing fields:** MAXY, log₂ matching masks, number of clusters of size ≥ 2, largest-cluster share, no-majority flag,
+  padding-only flag.
+- **Added features:** A adds log `A_top` and `A_med`. B adds `B_cov` and `B_end`, on keys where B is defined.
+- **Model:** features standardised on the training fold; L2 logistic regression, C = 1, lbfgs, 2,000 iterations.
+- **Output:** ΔAUC on the pooled test predictions. A run is not estimable with < 10 test keys of either class.
+- This is a sensitivity analysis and does not override the stratified AUC.
+
+**Reporting.**
+- The spread across sets (IQR) and across seeds (SD per set) is reported beside each criterion.
+- The §5 thresholds are research decision thresholds, not significance tests.
+- A and B are not combined in this analysis.
+- **Copy number (§4, descriptive).** For non-overlapping false keys with MAXY ≥ 20, the matched *y*-mer is taken from the lower
+  read at the cell behind `A_top`. Its exact occurrences in the reference are counted on both strands and classed as 0, 1, 2 or
+  ≥ 3. Keys with MAXY < 20 are left out, because chance hits occur at that length, and their number is reported.
