@@ -580,6 +580,18 @@ step under a budget.**
   - a 2026 review of hash functions in sequence analysis, [Genome Research](https://doi.org/10.1101/gr.281453.125) (not read in
     full).
 - The other five are unrelated (two outside biology) or are general k-mer surveys.
+- The two preprints marked "(not read in full)" were not read because nothing in the synthesis rests on them. By title, one is a
+  similarity estimator and the other a review.
+
+### 9.2 Multi-context seeds (Tolstoganov, Martin, Sahlin 2024)
+**How it was read.** [account] of the bioRxiv full-text page (methods and results; the last 10% of the page, the references, not
+read).
+- **What it does** [account]. Randstrobes whose hash bits are split between strobes (40 of 64 bits for the base strobe). A seed
+  with no full-hash match falls back to a partial match on the base strobe's prefix bits.
+  - Seeds that occur at least 1,000 times in the index are hard-masked.
+  - It maps Illumina reads of 50–500 nt to a reference in strobealign. Read-to-read overlap is not addressed.
+- **For LexicHash.** A full match falling back to a shorter one is the same idea as LexicHash's variable-length prefix match. The
+  repeat handling is a fixed frequency cutoff, as in DALIGNER and minimap2. **Nothing new for our question.**
 
 ### 9.1 LexicMap (Shen et al. 2025)
 **How it was read.** [text], main text and Methods in full, from PubMed Central PMC13461342; the supplement was not read.

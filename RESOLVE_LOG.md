@@ -1280,3 +1280,16 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   qualifications, the benchmark-validity limitation and the four requirements recorded.
 - New `literature/PLAN_reading_repeat_aware_retrieval.md` (proposed, not approved): Tier 1 of seven papers, conditional Tier 2
   of four, extraction template, deliverable. DOIs checked against Crossref records; nothing read yet.
+
+## Reading pass and synthesis (16 Dec 2026)
+
+- New `literature/repeat_aware_retrieval_log.md`, one section per paper: §1–7 Tier 1, the Tier 2 decision, §8 Shasta, §9 forward
+  citations (LexicMap, multi-context seeds). Why: the approved plan (R1–R5). The DOIs of the four new citing papers were checked
+  against Crossref.
+- Tier 2: only Shasta was read. Minimizer-space de Bruijn graphs, BLEND and consistent weighted sampling were skipped, because none
+  is tied to a gap the log names (the reasons are in the log).
+- New `literature/repeat_aware_retrieval_synthesis.md`: a table of the kinds of evidence, the R5 account, and two candidate
+  directions (A frequency-aware collection, B consistency of the matched extent), both engineering adaptations. Nothing genuinely
+  new is identified as it stands.
+- `literature/assumptions_log.md`: the "repeats attract picks" row notes the Shasta analogue; three new open hypotheses.
+- No code, retrieval, scoring or threshold changed; no experiments.
