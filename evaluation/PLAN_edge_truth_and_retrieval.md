@@ -173,3 +173,30 @@ DALIGNER documentation confirms that it matches the truth-generation threshold".
 
   The third remains a permitted outcome; no result is forced.
 - **After the decision note,** this diagnostic line stops. The next phase is algorithmic alternatives and literature novelty.
+
+## A0 resolved (16 Dec 2026, approved; frozen before any Stage 2 number is computed)
+
+**Pair truth, primary.** θ ≥ 0.2, with the exact `lh_eval.load_true_pairs` formula θ = a / (l_i + l_j − a), where l is the
+read length in the FASTA (checked equal to the lengths the runs used). For reference placements, *a* is supplied the way every
+earlier reference truth in this repository supplies it (`simulate_reads.py`, lines 20–24, and `prepare_long_reads.py`):
+- o = max(0, min(e_i, e_j) − max(s_i, s_j)), from the two reads' unique placements on one contig;
+- a = o · mean(l_i / span_i, l_j / span_j), with span the placement's reference interval.
+
+No aligned-block lengths and no other formula. Both strands count. The unique-placement requirement is unchanged, and pairs with
+a read that is not uniquely placed are **unjudged**, never false.
+
+**Sensitivity, reported separately and labelled as such:** a ≥ 1,000 bp (same *a*), and o > 0 bp. The 1,000 bp analysis answers how
+sensitive the conclusions are to a less stringent criterion; it is not a statement about DALIGNER's historical default.
+
+**Computational details fixed now:**
+- The budget B is the pool's own size (its line count).
+- Levels are MAXY values; the original pool's partial level is its cutoff level *c*, and the 20n run must hold every key at *c*
+  and below as far as any refill reaches (flagged if not).
+- The relative gain for C2 is E[recall, oracle] / E[recall, original] − 1. Both are expected values over tie order at their
+  partial level.
+- C3 flags are taken from the step-1 key table at gap 500 (`n_clusters_ge2 ≥ 2`; padding-only = in pool with `maxy_real < c`)
+  and from the clusters (no majority = largest cluster ≤ half the key's masks).
+- The key-level locus class of a true pair's key is the genome-position verdict on its median-chosen cluster, as in A3
+  (Addendum 5). It is descriptive only.
+- The SJS truth (NCTC) and the paper's truth (*P. falciparum*, `data/p_falciparum/ground_truth.txt`, reads identical by md5)
+  are read with `lh_eval.load_true_pairs` and reported beside the reference truth on the same pools.
