@@ -342,3 +342,60 @@ Preprint [Xiao et al. 2016](https://doi.org/10.1101/089250) v1; published versio
   Winnowmap, MHAP), is well covered. A LexicHash variant would be new only if it used frequency **during** the budgeted collection,
   for example to stop expanding over-full nodes, with a guarantee about the true pairs it keeps. BELLA's guarantee is
   probabilistic per k-mer and assumes reads longer than repeats, which our data violate for the longest repeats.
+
+## 5. Order Min Hash (Marçais, DeBlasio, Pandey, Kingsford 2019)
+
+[Marçais et al. 2019](https://doi.org/10.1093/bioinformatics/btz354), *Bioinformatics* 35(14):i127–i135 (ISMB).
+
+**How it was read.** [text], the whole paper, from PubMed Central PMC6612865 through the PubMed connector. Supplementary Figure S1
+(repeated phylogenies) was not read; nothing below depends on it.
+
+### 5.1 Formulation [text]
+- **Uniquified k-mers.** Each k-mer of *S* is paired with its occurrence number (how many earlier copies of it lie to its left),
+  giving the multiset M_k^w(S).
+- **The sketch.** For a permutation π of these pairs, h^w_{ℓ,π}(S) is the ℓ smallest pairs under π, **listed in their order
+  along S**; h_{ℓ,π}(S) keeps only the k-mers.
+  - With ℓ = 1 it is an LSH for the weighted Jaccard: Pr[collision] = J^w (Theorem 1).
+  - For 2 ≤ ℓ ≤ n − k it is a gapped LSH for the edit similarity (Theorem 2), with bounds p¹ (Eq. 6) and p² (Eq. 9). The upper
+    bound rests on the longest common subsequence of shared k-mers and on a count of increasing subsequences via patience sorting
+    (Lemma 3).
+- **Practical sketch.** *m* vectors of ℓ k-mers plus an order vector, size O(kmℓ). Canonical k-mers are incompatible with the
+  order information, so forward and reverse sketches are both stored, and each comparison is done twice.
+- **Recommended** 2 ≤ ℓ ≤ 5. A larger ℓ needs at least ℓ + k − 1 aligned bases and more vectors to keep the variance low.
+
+### 5.2 Repeats and frequency [text]
+- Occurrence numbers handle repeated k-mers **within a sequence**, so that copies keep their relative order. Weighted Jaccard
+  then penalises differing multiplicities (the 0…01…1 example).
+- There is **no treatment of k-mers that recur across the data set** (genome-wide repeats), and no candidate-retrieval experiment.
+- The motivating failure is k-mer content without order: de Bruijn sequences, and IS-element insertions in *E. coli* that keep
+  k-mer content almost unchanged. OMH recovers the simulated insertion phylogeny where weighted Jaccard does not (m = 10,000,
+  k = 22, ℓ = 3; mostly also at m = 100 to 1,000).
+
+### 5.3 Template items
+- **Evidence beyond one shared seed:** the relative order of ℓ sampled k-mers.
+- **Cost:** a sketch of O(kmℓ) and two comparisons per pair. There is no index or retrieval structure, and no budget.
+- **Evidence:**
+  - theory (gapped-LSH bounds);
+  - 10⁶ random binary pairs of length 100 (OMH tracks edit dissimilarity better than Jaccard);
+  - simulated *E. coli* IS insertions (phylogeny).
+  - No sequencing reads and no overlap detection.
+- **Against the four requirements:**
+  - new information: order;
+  - efficiency under a budget: not addressed;
+  - repeat robustness: within-sequence copies only;
+  - independent validation: synthetic only.
+
+### 5.4 For LexicHash (R3 classes)
+- **Derived: order does not separate a contiguous shared repeat from an overlap.**
+  - OMH's guarantees concern **global** edit similarity of two sequences of length *n*; a read overlap is a local, suffix–prefix
+    relation.
+  - Inside a shared repeat copy the k-mers are in the same order in both reads, exactly as in a true overlap. An ℓ-tuple collision
+    there is about as likely as ℓ independent min-hash collisions inside the repeat.
+  - Order helps against rearranged or shuffled shared content, which is not the failure Stage 2 measured.
+- **Direct transfer.**
+  - For LexicHash, the order of matched picks across masks is already implied by offset consistency. A forward-strand pair with
+    equal offsets has its picks in the same order in both reads, so it is a stronger condition than OMH's.
+  - Tying ℓ masks into one key is the AND-amplification already covered in the LSH reading
+    (`coordinate_map_and_lsh_log.md` 2.2–2.3).
+- **Novelty boundary.** OMH adds no information that LexicHash's positions and offsets do not already give. Its theory does not
+  carry over to local overlaps without a new argument.
