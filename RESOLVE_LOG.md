@@ -1260,3 +1260,15 @@ Review point: error-free simulations had 0 bp closure and 0 bp two-edge error bu
   measured on edges at the right location only.
 - New `evaluation/offset_validation/stage2_rank20.py`: 20n reruns into `/home/claude/ov/rank20` (definition-independent Stage 2
   input; no Stage 2 number computed).
+
+## Edge-truth cycle, Stage 2 and decision (16 Dec 2026)
+
+- `evaluation/PLAN_edge_truth_and_retrieval.md`: "A0 resolved" (pair truth frozen, committed `700c7e5` before any Stage 2
+  number), and Addendum A5. A5 was recorded **after** the Stage 2 numbers: tie order is not random in *E. coli* (reads numbered in
+  reference order), so a conservative check against the pool as written is reported beside the frozen C2; the gate is unchanged.
+- New `evaluation/offset_validation/stage2_retrieval.py` and `stage2_keytables.py` (per-key step-1 tables for the non-NCTC runs,
+  checked against the committed step-1 values). 20n reruns: all 249 complete and checked.
+- New results: `STAGE2_RETRIEVAL.md`, `DECISION_NOTE.md`, `stage2_retrieval_{nctc,sim,ecoli,malaria}.csv`.
+- Decision under the pre-set rules: C1 and C2 met, C3 not met (diagnostic), graph-drift criterion not met → outcome 1,
+  repeat-aware candidate retrieval; the diagnostic line stops.
+- `literature/assumptions_log.md`: three confirmed rows added (see there).

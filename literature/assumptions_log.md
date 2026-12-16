@@ -24,6 +24,11 @@ never overwritten.
 | 15 Dec 2026 | Composed offsets drift with path length (NCTC 90th percentile 143 bp at 2 edges, 312 bp at 5) and across sets with sequencing error rate (ρ = 0.68), not read length | Step 3 D2–D3, 38 sets; descriptive Spearman | results README, "Across-chain drift" |
 | 15 Dec 2026 | NCTC repeat content is not negligible: 1.4–10% of 32-mers repeated, longest exact repeat 1.5–13.3 kb per assembly | Step 3 repeat statistics, 38 assemblies | `step3_nctc_strata.csv` |
 
+| 16 Dec 2026 | On edges at the right location, offset drift stays within one cluster gap: NCTC five-edge p90 310 bp (max 484 bp), 0 bp without errors | Stage 1, 38 NCTC sets, CIGAR truth | `evaluation/results/offset_validation/STAGE1_EDGES.md` |
+| 16 Dec 2026 | False pairs (θ < 0.2) take 24.4% of the NCTC 5n budget (57% in *P. falciparum*); an oracle that removes them raises pair recall by a median 18.7% (13.2 pp) | Stage 2, frozen definitions | `STAGE2_RETRIEVAL.md` |
+| 16 Dec 2026 | LexicHash's own key data (offset clusters, majority, padding) flags false-pair keys barely more often than true ones (NCTC 5.3% vs 3.2%) | Stage 2, C3 | `STAGE2_RETRIEVAL.md` |
+| 16 Dec 2026 | About a quarter (26.3%) of reference-true NCTC pool pairs are opposite-strand pairs absent from the SJS truth | Stage 2 benchmark comparison | `STAGE2_RETRIEVAL.md` |
+
 ## Hypotheses (not tested)
 
 | Date | Hypothesis | What would test it | Status |
@@ -37,4 +42,4 @@ never overwritten.
 | 15 Dec 2026 | The end effect (selection drops candidates that run off the read end) costs a measurable share of true-pair masks | Synthetic overlap pairs near read ends | Open |
 | 15 Dec 2026 | At 2,000 reads, recomputing components is cheaper than a dynamic connectivity structure | Derived from bounds, constants ignored | Open |
 | 15 Dec 2026 | The read-start pattern behind seed-3 mask 91 (a run of A then GAGAGA…, in a median 2.1% of reads' first 40 bases) is a remnant of the PacBio SMRTbell adapter | Align read starts to the adapter sequence | Open |
-| 15 Dec 2026 | Opposite-strand overlaps missing from the NCTC truth change published NCTC scores | Re-score with a truth that includes them (outside the approved analysis) | Open — flagged for review only |
+| 15 Dec 2026 | Opposite-strand overlaps missing from the NCTC truth change published NCTC scores | Re-score with a truth that includes them (outside the approved analysis) | Open — flagged for review only · **16 Dec:** pool-level size measured (26.3% of reference-true pool pairs); AUPRC not re-scored |

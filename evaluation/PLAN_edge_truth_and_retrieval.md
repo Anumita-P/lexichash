@@ -200,3 +200,20 @@ sensitive the conclusions are to a less stringent criterion; it is not a stateme
   (Addendum 5). It is descriptive only.
 - The SJS truth (NCTC) and the paper's truth (*P. falciparum*, `data/p_falciparum/ground_truth.txt`, reads identical by md5)
   are read with `lh_eval.load_true_pairs` and reported beside the reference truth on the same pools.
+
+## Addendum A5 (16 Dec 2026): tie order is not random in *E. coli* — recorded after the Stage 2 numbers were computed
+
+**What was found.** A3 assumed the program's choice within its cutoff level is arbitrary. For NCTC and *P. falciparum* the pool as
+written matches the expected value over tie order: median difference +0.03 pp, at most +3.1 pp, in NCTC. In *E. coli* it does not:
+- the whole pool lies inside one tied level (e.g. 4,940 of 14,640 keys at MAXY 32);
+- the reads are numbered in reference order (Spearman ρ = 1.00 between read index and start);
+- the program's read-index tie order therefore favours neighbouring reads: written recall 0.52–0.69 against 0.32–0.53 expected.
+
+The error-free simulations show the same gap (written above expected in 79 of 114 runs), with reads in random order (ρ = −0.03).
+The cause there was not examined; the simulations are descriptive only.
+
+**Consequence and handling (no change to the gate).**
+- C2 stays as frozen: expected against expected, the same tie rule on both sides.
+- Beside it, for every data set, the gain of the oracle (expected) over the pool **as written** is reported as a conservative check.
+- The decision note states whether any conclusion depends on which baseline is used. It does not for NCTC and *P. falciparum*.
+  For *E. coli* at the primary threshold, both baselines give ≥ 5%; at the two sensitivity thresholds only the frozen one does.
